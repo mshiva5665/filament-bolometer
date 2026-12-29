@@ -1,6 +1,6 @@
 # Filament / Lab
 
-A responsive, browser-based filament bolometer simulation built with HTML, CSS, and the Canvas 2D API. Adjust the detector drive, radiation input, and filament material to explore a simulated thermal response.
+A responsive, browser-based filament bolometer simulation built with HTML, CSS, and the Canvas 2D API. Adjust the detector drive, radiation input, and filament material to explore a simulated thermal response inside an animated, neon-lit vacuum laboratory.
 
 ## Run locally
 
@@ -14,7 +14,7 @@ The chart, detector controls, pause/resume action, and reset control run entirel
 ## Project files
 
 - `index.html` — instrument dashboard and accessible controls
-- `styles.css` — responsive dark laboratory interface
-- `app.js` — simulation readouts and live Canvas response chart
+- `styles.css` — responsive dark laboratory interface and glass/metal environment framing
+- `app.js` — simulation readouts, live response chart, and animated vacuum chamber scene
 
 > **Note:** This is an educational simulation, not a calibrated scientific instrument.

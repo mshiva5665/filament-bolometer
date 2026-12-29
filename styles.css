@@ -99,6 +99,20 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .run-button { min-width: 105px; height: 33px; padding: 0 12px; border: 1px solid #326b67; border-radius: 2px; background: #10201f; color: #83e6d5; font: 9px var(--mono); letter-spacing: .1em; cursor: pointer; }
 .run-button:hover { background: #16302e; }
 .run-icon { margin-right: 8px; }
+.lab-environment { height: 172px; position: relative; overflow: hidden; margin-bottom: 14px; border: 1px solid #2b3b43; border-radius: 3px; background: radial-gradient(ellipse at 62% 52%, #172c30 0, #10191f 46%, #10151b 100%); box-shadow: inset 0 0 28px #05080a88, 0 8px 25px #0002; }
+.lab-environment::after { position: absolute; inset: 0; background: linear-gradient(90deg, #0b1118ee 0%, #0b1118bb 22%, transparent 46%, transparent 78%, #0b111866 100%); content: ""; pointer-events: none; }
+#lab-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lab-caption { position: absolute; z-index: 1; top: 28px; left: 25px; pointer-events: none; }
+.lab-caption .eyebrow { color: #8ba4a6; }
+.lab-caption .eyebrow span { padding: 0 4px; color: #4c7774; }
+.lab-caption h3 { margin: 9px 0 7px; color: #edf2ee; font-size: 17px; font-weight: 500; letter-spacing: -.03em; }
+.lab-caption-detail { color: #6b9290; font: 8px var(--mono); letter-spacing: .09em; }
+.pressure-tag { position: absolute; z-index: 1; top: 16px; right: 17px; padding: 7px 9px; border: 1px solid #4b6d69a8; background: #0a1518b8; color: #b8d3ce; font: 8px var(--mono); letter-spacing: .04em; }
+.pressure-dot { display: inline-block; width: 5px; height: 5px; margin-right: 6px; border-radius: 50%; background: #65d4a2; box-shadow: 0 0 7px #65d4a2aa; vertical-align: 1px; }
+.pressure-divider { padding: 0 5px; color: #587470; }
+.scene-corner { position: absolute; z-index: 1; width: 12px; height: 12px; border-color: #70b1a77c; border-style: solid; pointer-events: none; }
+.scene-corner-tl { top: 7px; left: 7px; border-width: 1px 0 0 1px; }
+.scene-corner-br { right: 7px; bottom: 7px; border-width: 0 1px 1px 0; }
 .readouts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .readout-card { min-height: 123px; padding: 16px 17px 13px; border: 1px solid #202a34; border-radius: 3px; background: linear-gradient(145deg, #111720, #0e131a); }
 .primary-readout { border-color: #28433f; background: linear-gradient(145deg, #12201f, #10171b); }
@@ -182,6 +196,10 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
   .reset-button { margin-top: 0; min-height: 53px; }
   .instrument { padding: 25px 18px 18px; }
   .instrument-heading h2 { font-size: 20px; }
+  .lab-environment { height: 150px; }
+  .lab-caption { top: 25px; left: 17px; }
+  .lab-caption h3 { font-size: 15px; }
+  .pressure-tag { top: auto; right: 11px; bottom: 10px; padding: 6px; font-size: 7px; }
   .readouts { gap: 8px; }
   .readout-card { min-height: 108px; padding: 12px 9px; }
   .readout-top { font-size: 7px; letter-spacing: .04em; }

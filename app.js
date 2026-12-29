@@ -10,6 +10,7 @@ const materials = {
 
 const elements = {
   chart: document.querySelector("#response-chart"),
+  labCanvas: document.querySelector("#lab-canvas"),
   drive: document.querySelector("#drive"),
   driveOutput: document.querySelector("#drive-output"),
   irradiance: document.querySelector("#irradiance"),
@@ -25,9 +26,226 @@ const elements = {
 };
 
 const chartContext = elements.chart.getContext("2d");
+const labContext = elements.labCanvas.getContext("2d");
 const history = Array.from({ length: 120 }, () => 2.84);
+const labParticles = Array.from({ length: 34 }, () => ({
+  x: 170 + Math.random() * 690,
+  y: Math.random() * 230,
+  speed: 2 + Math.random() * 8,
+  radius: 0.5 + Math.random() * 1.4,
+  phase: Math.random() * Math.PI * 2
+}));
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let running = true;
 let displayedSignal = 2.84;
+
+function roundedRect(context, x, y, width, height, radius) {
+  const corner = Math.min(radius, width / 2, height / 2);
+  context.beginPath();
+  context.moveTo(x + corner, y);
+  context.lineTo(x + width - corner, y);
+  context.quadraticCurveTo(x + width, y, x + width, y + corner);
+  context.lineTo(x + width, y + height - corner);
+  context.quadraticCurveTo(x + width, y + height, x + width - corner, y + height);
+  context.lineTo(x + corner, y + height);
+  context.quadraticCurveTo(x, y + height, x, y + height - corner);
+  context.lineTo(x, y + corner);
+  context.quadraticCurveTo(x, y, x + corner, y);
+  context.closePath();
+}
+
+function drawLaboratory(timestamp = 0) {
+  const bounds = elements.labCanvas.getBoundingClientRect();
+  if (!bounds.width || !bounds.height) return;
+  const driveFraction = Number(elements.drive.value) / 100;
+
+  const pixelRatio = window.devicePixelRatio || 1;
+  const width = Math.round(bounds.width * pixelRatio);
+  const height = Math.round(bounds.height * pixelRatio);
+  if (elements.labCanvas.width !== width || elements.labCanvas.height !== height) {
+    elements.labCanvas.width = width;
+    elements.labCanvas.height = height;
+  }
+
+  labContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  labContext.scale(bounds.width / 900, bounds.height / 230);
+  const background = labContext.createLinearGradient(0, 0, 900, 230);
+  background.addColorStop(0, "#182128");
+  background.addColorStop(0.46, "#172327");
+  background.addColorStop(1, "#101820");
+  labContext.fillStyle = background;
+  labContext.fillRect(0, 0, 900, 230);
+
+  const wallGlow = labContext.createRadialGradient(525, 113, 20, 525, 113, 390);
+  wallGlow.addColorStop(0, "rgba(60, 147, 132, 0.16)");
+  wallGlow.addColorStop(1, "rgba(11, 18, 24, 0)");
+  labContext.fillStyle = wallGlow;
+  labContext.fillRect(0, 0, 900, 230);
+
+  labContext.fillStyle = "rgba(7, 11, 15, 0.25)";
+  labContext.fillRect(18, 0, 3, 230);
+  labContext.fillRect(882, 0, 3, 230);
+  labContext.strokeStyle = "rgba(154, 181, 180, 0.09)";
+  labContext.lineWidth = 1;
+  [36, 115, 194, 742, 821, 864].forEach((x) => {
+    labContext.beginPath();
+    labContext.moveTo(x, 0);
+    labContext.lineTo(x, 230);
+    labContext.stroke();
+  });
+  labContext.fillStyle = "rgba(178, 198, 192, 0.34)";
+  [[28, 19], [28, 211], [872, 19], [872, 211], [755, 18], [755, 212]].forEach(([x, y]) => {
+    labContext.beginPath();
+    labContext.arc(x, y, 2, 0, Math.PI * 2);
+    labContext.fill();
+  });
+  for (let index = 0; index < 8; index += 1) {
+    const x = 40 + index * 39;
+    labContext.fillStyle = `rgba(122, 160, 159, ${0.05 + index % 3 * 0.015})`;
+    labContext.fillRect(x, 207, 20, 1);
+  }
+
+  const equipmentShadow = labContext.createRadialGradient(515, 178, 8, 515, 178, 195);
+  equipmentShadow.addColorStop(0, "rgba(0, 0, 0, 0.49)");
+  equipmentShadow.addColorStop(1, "rgba(0, 0, 0, 0)");
+  labContext.fillStyle = equipmentShadow;
+  labContext.fillRect(292, 135, 440, 95);
+
+  labContext.save();
+  labContext.shadowColor = "rgba(79, 218, 201, 0.19)";
+  labContext.shadowBlur = 18;
+  roundedRect(labContext, 363, 38, 302, 142, 42);
+  const glass = labContext.createLinearGradient(365, 45, 662, 164);
+  glass.addColorStop(0, "rgba(166, 225, 217, 0.17)");
+  glass.addColorStop(0.22, "rgba(52, 104, 104, 0.14)");
+  glass.addColorStop(0.52, "rgba(113, 182, 171, 0.07)");
+  glass.addColorStop(0.84, "rgba(176, 226, 215, 0.15)");
+  glass.addColorStop(1, "rgba(41, 86, 84, 0.12)");
+  labContext.fillStyle = glass;
+  labContext.fill();
+  labContext.shadowBlur = 0;
+  labContext.strokeStyle = "rgba(160, 222, 211, 0.55)";
+  labContext.lineWidth = 1.4;
+  labContext.stroke();
+
+  roundedRect(labContext, 376, 51, 276, 114, 35);
+  labContext.fillStyle = "rgba(5, 13, 17, 0.43)";
+  labContext.fill();
+  labContext.strokeStyle = "rgba(129, 189, 181, 0.22)";
+  labContext.lineWidth = 1;
+  labContext.stroke();
+  labContext.restore();
+
+  const radiantGlow = labContext.createRadialGradient(506, 109, 2, 506, 109, 91);
+  radiantGlow.addColorStop(0, `rgba(255, 188, 102, ${0.1 + driveFraction * 0.22})`);
+  radiantGlow.addColorStop(0.28, `rgba(255, 139, 72, ${0.03 + driveFraction * 0.08})`);
+  radiantGlow.addColorStop(1, "rgba(255, 128, 68, 0)");
+  labContext.fillStyle = radiantGlow;
+  labContext.fillRect(408, 26, 196, 166);
+
+  labContext.save();
+  labContext.shadowColor = "rgba(255, 160, 80, 0.8)";
+  labContext.shadowBlur = 10 + driveFraction * 18;
+  labContext.strokeStyle = "#ffc078";
+  labContext.lineWidth = 2;
+  labContext.lineCap = "round";
+  labContext.beginPath();
+  for (let index = 0; index <= 100; index += 1) {
+    const progress = index / 100;
+    const x = 449 + progress * 114;
+    const y = 107 + Math.sin(progress * Math.PI * 16) * 7;
+    if (index === 0) labContext.moveTo(x, y);
+    else labContext.lineTo(x, y);
+  }
+  labContext.stroke();
+  labContext.restore();
+
+  labContext.strokeStyle = "rgba(107, 227, 212, 0.8)";
+  labContext.lineWidth = 2;
+  labContext.shadowColor = "rgba(80, 240, 215, 0.72)";
+  labContext.shadowBlur = 11;
+  [[424, 82, 449, 107], [424, 132, 449, 107], [563, 107, 598, 84], [563, 107, 598, 130]].forEach(([x1, y1, x2, y2]) => {
+    labContext.beginPath();
+    labContext.moveTo(x1, y1);
+    labContext.lineTo(x2, y2);
+    labContext.stroke();
+  });
+  labContext.shadowBlur = 0;
+  labContext.fillStyle = "#a8fff1";
+  [[424, 82], [424, 132], [598, 84], [598, 130]].forEach(([x, y]) => {
+    labContext.beginPath();
+    labContext.arc(x, y, 2.2, 0, Math.PI * 2);
+    labContext.fill();
+  });
+
+  const flangeGradient = labContext.createLinearGradient(0, 157, 0, 188);
+  flangeGradient.addColorStop(0, "#809894");
+  flangeGradient.addColorStop(0.18, "#334345");
+  flangeGradient.addColorStop(0.55, "#182427");
+  flangeGradient.addColorStop(1, "#647a76");
+  roundedRect(labContext, 337, 158, 355, 24, 6);
+  labContext.fillStyle = flangeGradient;
+  labContext.fill();
+  labContext.strokeStyle = "rgba(178, 219, 208, 0.64)";
+  labContext.lineWidth = 1;
+  labContext.stroke();
+  labContext.fillStyle = "#bac8bd";
+  [353, 674].forEach((x) => {
+    labContext.beginPath();
+    labContext.arc(x, 170, 2.2, 0, Math.PI * 2);
+    labContext.fill();
+  });
+  roundedRect(labContext, 455, 180, 120, 12, 3);
+  labContext.fillStyle = "#263438";
+  labContext.fill();
+  labContext.strokeStyle = "rgba(136, 171, 163, 0.34)";
+  labContext.stroke();
+  labContext.fillStyle = "#8ce8db";
+  labContext.fillRect(478, 184, 73, 2);
+  labContext.fillStyle = "rgba(180, 203, 197, 0.5)";
+  labContext.fillRect(426, 193, 178, 5);
+  labContext.fillRect(449, 198, 132, 4);
+
+  labContext.strokeStyle = "rgba(176, 229, 218, 0.42)";
+  labContext.lineWidth = 2;
+  labContext.beginPath();
+  labContext.moveTo(395, 54);
+  labContext.quadraticCurveTo(388, 101, 395, 150);
+  labContext.moveTo(632, 57);
+  labContext.quadraticCurveTo(641, 99, 632, 145);
+  labContext.stroke();
+  labContext.strokeStyle = "rgba(255, 214, 159, 0.24)";
+  labContext.lineWidth = 1;
+  labContext.beginPath();
+  labContext.moveTo(462, 117);
+  labContext.lineTo(557, 117);
+  labContext.stroke();
+
+  labParticles.forEach((particle) => {
+    const y = (particle.y - timestamp / 1000 * particle.speed + 230) % 230;
+    const pulse = 0.42 + (Math.sin(timestamp / 640 + particle.phase) + 1) * 0.23;
+    const insideChamber = particle.x > 385 && particle.x < 650 && y > 55 && y < 159;
+    labContext.beginPath();
+    labContext.arc(particle.x, y, particle.radius, 0, Math.PI * 2);
+    labContext.fillStyle = insideChamber
+      ? `rgba(160, 245, 222, ${pulse})`
+      : `rgba(122, 203, 187, ${pulse * 0.58})`;
+    labContext.shadowColor = insideChamber ? "#78f1d5" : "#49a891";
+    labContext.shadowBlur = insideChamber ? 8 : 4;
+    labContext.fill();
+  });
+  labContext.shadowBlur = 0;
+  labContext.fillStyle = "rgba(148, 180, 174, 0.55)";
+  labContext.font = "8px monospace";
+  labContext.fillText("VACUUM CELL  /  01", 707, 52);
+  labContext.fillStyle = "rgba(111, 164, 154, 0.7)";
+  labContext.fillText("W  ·  0.02 mm", 707, 67);
+}
+
+function animateLaboratory(timestamp) {
+  drawLaboratory(timestamp);
+  if (!reducedMotion.matches) window.requestAnimationFrame(animateLaboratory);
+}
 
 function readSettings() {
   return {
@@ -53,6 +271,7 @@ function updateReadouts() {
   elements.drive.style.setProperty("--range-progress", `${(settings.drive - 10) / 90 * 100}%`);
   elements.irradiance.style.setProperty("--range-progress", `${settings.irradiance * 10}%`);
   displayedSignal = signal;
+  drawLaboratory();
 }
 
 function drawChart() {
@@ -158,10 +377,14 @@ elements.reset.addEventListener("click", () => {
   history.fill(displayedSignal);
   drawChart();
 });
-window.addEventListener("resize", drawChart);
+window.addEventListener("resize", () => {
+  drawChart();
+  drawLaboratory();
+});
 
 updateReadouts();
 updateClock();
 drawChart();
+window.requestAnimationFrame(animateLaboratory);
 window.setInterval(takeSample, 500);
 window.setInterval(updateClock, 1000);
