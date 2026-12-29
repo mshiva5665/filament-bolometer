@@ -10,6 +10,15 @@ const materials = {
 const levels = {
   "001": {
     name: "Filament Basics",
+    experimentTag: "EXPERIMENT 001 · BEGINNER",
+    experimentIntro: "A calm guided calibration. Lock all three hidden signatures and catch the two shutters on green beats.",
+    arrayLabel: "DETECTOR ARRAY / CHANNEL 01",
+    chamberLabel: "LEVEL 01 / GUIDED CALIBRATION",
+    chamberTitle: "Filament basics",
+    chamberDetail: "ONE LANE · 3 SOURCES · 2 SHUTTERS",
+    canvasDescription: "Glowing tungsten filament and three hidden heat sources behind timed shutters in a glass vacuum chamber",
+    controlsDescription: "Interactive bolometer sensor. Move the mouse or use WASD and arrow keys to aim along the single lane. Press Space to toggle the scanning beam.",
+    rhythmDescription: "Wide beginner scanning pulse timing window",
     drive: 48,
     irradiance: 28,
     material: "tungsten",
@@ -18,6 +27,11 @@ const levels = {
     lockBeats: 2,
     laneTolerance: 14,
     accuracy: { perfect: 14, great: 30, good: 55 },
+    sources: [
+      { x: 425, y: 107, gateId: "gate-a" },
+      { x: 545, y: 107, gateId: null },
+      { x: 640, y: 107, gateId: "gate-b" }
+    ],
     gates: [
       { id: "gate-a", x: 465, phaseOffset: 2, reward: 100, cleared: false },
       { id: "gate-b", x: 590, phaseOffset: 0, reward: 100, cleared: false }
@@ -25,23 +39,54 @@ const levels = {
   },
   "002": {
     name: "Thermal Drift",
+    experimentTag: "EXPERIMENT 002 · DUAL ARRAY",
+    experimentIntro: "A split thermal chamber. Find four hidden sources across the upper and lower lanes, then hold each signal for three accurate beats.",
+    arrayLabel: "DUAL DETECTOR ARRAY / CHANNELS 01–02",
+    chamberLabel: "LEVEL 02 / DUAL-LANE ARRAY",
+    chamberTitle: "Thermal drift",
+    chamberDetail: "2 LANES · 4 SOURCES · 3-BEAT LOCK",
+    canvasDescription: "Blue-violet dual-lane thermal chamber with four hidden heat sources and a scanning bolometer",
+    controlsDescription: "Interactive dual-lane bolometer sensor. Move the mouse or use WASD and arrow keys to aim between the upper and lower scan lanes. Press Space to toggle the scanning beam.",
+    rhythmDescription: "Three-beat dual-lane scanning pulse timing window",
     drive: 72,
     irradiance: 56,
     material: "platinum",
     beatDuration: 1400,
     hitWindow: 0.12,
     lockBeats: 3,
-    accuracy: { perfect: 8, great: 18, good: 34 }
+    laneTolerance: 12,
+    laneYs: [68, 148],
+    accuracy: { perfect: 8, great: 18, good: 34 },
+    sources: [
+      { x: 410, y: 68, gateId: null },
+      { x: 610, y: 68, gateId: null },
+      { x: 410, y: 148, gateId: null },
+      { x: 610, y: 148, gateId: null }
+    ]
   },
   "003": {
     name: "Deep Vacuum",
+    experimentTag: "EXPERIMENT 003 · ADVANCED",
+    experimentIntro: "Push the detector to its limits and hold each thermal signature through a tighter three-beat lock.",
+    arrayLabel: "DETECTOR ARRAY / CHANNEL 01",
+    chamberLabel: "LEVEL 03 / DEEP VACUUM",
+    chamberTitle: "Deep vacuum",
+    chamberDetail: "ADVANCED THERMAL CALIBRATION",
+    canvasDescription: "Glowing bolometer filament inside a vacuum laboratory chamber",
+    controlsDescription: "Interactive bolometer sensor. Move the mouse or use WASD and arrow keys to aim. Press Space to toggle the scanning beam.",
+    rhythmDescription: "Advanced scanning pulse timing window",
     drive: 91,
     irradiance: 83,
     material: "nichrome",
     beatDuration: 1400,
     hitWindow: 0.12,
     lockBeats: 3,
-    accuracy: { perfect: 8, great: 18, good: 34 }
+    accuracy: { perfect: 8, great: 18, good: 34 },
+    sources: [
+      { x: 425, y: 107, gateId: "gate-a" },
+      { x: 545, y: 107, gateId: null },
+      { x: 640, y: 107, gateId: "gate-b" }
+    ]
   }
 };
 
@@ -67,6 +112,8 @@ const elements = {
   activeLevel: document.querySelector("#active-level"),
   hudLevel: document.querySelector("#hud-level"),
   hudLevelName: document.querySelector("#hud-level-name"),
+  hudMissionObjective: document.querySelector("#hud-mission-objective"),
+  hudSensorMaterial: document.querySelector("#hud-sensor-material"),
   hudScore: document.querySelector("#hud-score"),
   hudTimer: document.querySelector("#hud-timer"),
   hudSourceCount: document.querySelector("#hud-source-count"),
@@ -104,7 +151,16 @@ const elements = {
   targetProgressCount: document.querySelector("#target-progress-count"),
   targetProgressMeter: document.querySelector("#target-progress-meter"),
   targetProgressFill: document.querySelector("#target-progress-fill"),
-  gateClearance: document.querySelector("#gate-clearance"),
+  missionProgressDetail: document.querySelector("#mission-progress-detail"),
+  labCaptionLabel: document.querySelector("#lab-level-label"),
+  labCaptionTitle: document.querySelector("#lab-chamber-title"),
+  labCaptionDetail: document.querySelector("#lab-chamber-detail"),
+  experimentTitle: document.querySelector("#experiment-title"),
+  experimentDescription: document.querySelector("#experiment-description"),
+  instrumentArrayLabel: document.querySelector("#instrument-array-label"),
+  schematicMaterial: document.querySelector("#schematic-material"),
+  schematicChamber: document.querySelector("#schematic-chamber"),
+  rhythmTrack: document.querySelector("#rhythm-track"),
   chart: document.querySelector("#response-chart"),
   labCanvas: document.querySelector("#lab-canvas"),
   drive: document.querySelector("#drive"),
@@ -131,11 +187,18 @@ const labParticles = Array.from({ length: 34 }, () => ({
   radius: 0.5 + Math.random() * 1.4,
   phase: Math.random() * Math.PI * 2
 }));
-const heatSources = [
-  { x: 425, y: 107, gateId: "gate-a", detected: false, lockHits: 0, accuracyBonus: 0, detectedReward: 0, detectedAt: 0 },
-  { x: 545, y: 107, gateId: null, detected: false, lockHits: 0, accuracyBonus: 0, detectedReward: 0, detectedAt: 0 },
-  { x: 640, y: 107, gateId: "gate-b", detected: false, lockHits: 0, accuracyBonus: 0, detectedReward: 0, detectedAt: 0 }
-];
+function createHeatSources(levelId) {
+  return levels[levelId].sources.map((source) => ({
+    ...source,
+    detected: false,
+    lockHits: 0,
+    accuracyBonus: 0,
+    detectedReward: 0,
+    detectedAt: 0
+  }));
+}
+
+let heatSources = createHeatSources("001");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let running = false;
 let displayedSignal = 2.84;
@@ -174,7 +237,7 @@ function updateLevelUnlockState() {
   elements.level2Card.disabled = !level2Unlocked;
   elements.level2Meta.textContent = level2Unlocked ? "SPECTRAL ANALYSIS" : "LOCKED";
   elements.level2Description.textContent = level2Unlocked
-    ? "Track an unstable radiation source."
+    ? "Four hidden sources across two scan lanes."
     : "Complete Filament Basics to unlock.";
   elements.level2Card.setAttribute("aria-label", level2Unlocked
     ? "Level 2, Thermal Drift, unlocked"
@@ -219,6 +282,12 @@ function updateGameHud() {
 
   elements.hudLevel.textContent = String(Number(sessionLevelId)).padStart(2, "0");
   elements.hudLevelName.textContent = levels[sessionLevelId].name.toUpperCase();
+  elements.hudMissionObjective.textContent = `LOCATE ${heatSources.length} HEAT SOURCES`;
+  const selectedMaterial = elements.material.value;
+  const materialCode = selectedMaterial === "nichrome" ? "NiCr" : selectedMaterial === "platinum" ? "Pt" : "W";
+  elements.hudSensorMaterial.textContent = `${selectedMaterial.toUpperCase()} · ${materialCode}`;
+  elements.schematicMaterial.textContent = `${materialCode} / 0.02 mm`;
+  elements.schematicChamber.textContent = `${levels[sessionLevelId].laneYs ? "DUAL ARRAY" : "VACUUM CELL"} · 1.2 × 10⁻³ Pa`;
   elements.hudScore.textContent = String(score).padStart(4, "0");
   elements.hudTimer.textContent = `${minutes}:${seconds}`;
   elements.hudSourceCount.innerHTML = `${detectedCount} <span>/ ${heatSources.length}</span>`;
@@ -237,9 +306,11 @@ function updateGameHud() {
   elements.targetProgressMeter.setAttribute("aria-valuemax", String(requiredHits));
   elements.targetProgressMeter.setAttribute("aria-valuenow", String(lockHits));
   elements.targetProgressFill.style.width = `${lockHits / requiredHits * 100}%`;
-  elements.gateClearance.textContent = gates.length
+  elements.missionProgressDetail.textContent = gates.length
     ? `SHUTTERS ${clearedGates}/${gates.length} CLEARED · ${openGates} OPEN`
-    : "NO SHUTTERS IN THIS RUN";
+    : rhythm.laneYs
+      ? `DUAL LANES · ${heatSources.length} SOURCES`
+      : "NO SHUTTERS IN THIS RUN";
 }
 
 function isGateOpen(gate, beatIndex = Math.floor(rhythmElapsed / levels[sessionLevelId].beatDuration)) {
@@ -471,9 +542,13 @@ function startLevel(levelId) {
 
   elements.menuScreen.hidden = true;
   elements.appShell.hidden = false;
-  elements.experimentNumber.textContent = `EXPERIMENT ${levelId}`;
+  elements.experimentNumber.textContent = level.experimentTag;
   elements.activeLevel.textContent = `LEVEL ${Number(levelId)} · ${level.name.toUpperCase()}`;
+  elements.experimentTitle.textContent = level.name;
+  elements.experimentDescription.textContent = level.experimentIntro;
+  elements.instrumentArrayLabel.textContent = level.arrayLabel;
   sessionLevelId = levelId;
+  heatSources = createHeatSources(levelId);
   elapsedSeconds = 0;
   rhythmElapsed = level.beatDuration / 2;
   lastBeatIndex = 0;
@@ -482,19 +557,20 @@ function startLevel(levelId) {
   levelCompleted = false;
   sensorAim.x = level.laneTolerance ? heatSources[0].x : 760;
   sensorAim.y = level.laneTolerance ? heatSources[0].y : 52;
+  elements.labCaptionLabel.textContent = level.chamberLabel;
+  elements.labCaptionTitle.textContent = level.chamberTitle;
+  elements.labCaptionDetail.textContent = level.chamberDetail;
+  elements.labCanvas.setAttribute("aria-label", level.canvasDescription);
+  elements.sensorControls.setAttribute("aria-label", level.controlsDescription);
+  elements.rhythmTrack.setAttribute("aria-label", level.rhythmDescription);
   sensorAngle = 0;
   (level.gates || []).forEach((gate) => {
     gate.cleared = false;
   });
-  heatSources.forEach((source) => {
-    source.detected = false;
-    source.lockHits = 0;
-    source.accuracyBonus = 0;
-    source.detectedReward = 0;
-    source.detectedAt = 0;
-  });
   lastAccuracyEvent = null;
-  elements.missionReward.textContent = `DETECT ALL ${heatSources.length} SOURCES AND CLEAR EVERY SHUTTER`;
+  elements.missionReward.textContent = (level.gates || []).length
+    ? `DETECT ALL ${heatSources.length} SOURCES AND CLEAR EVERY SHUTTER`
+    : `DETECT ALL ${heatSources.length} HEAT SOURCES`;
   setAccuracyFeedback("SYNC", "AIM FOR THE PULSE");
   elements.gameAnnouncement.textContent = "";
   elements.missionComplete.hidden = true;
@@ -709,18 +785,25 @@ function drawScanGates() {
 }
 
 function drawHeatSources(timestamp) {
+  const dualLaneMode = Boolean(levels[sessionLevelId].laneYs);
   heatSources.forEach((source, index) => {
     if (!source.detected && source.lockHits === 0) return;
 
     const age = source.detected ? Math.max(0, timestamp - source.detectedAt) : 0;
     const pulse = 0.65 + (Math.sin(timestamp / 270 + index) + 1) * 0.15;
     const lockProgress = source.lockHits / levels[sessionLevelId].lockBeats;
-    const glowRadius = source.detected ? 19 : 8 + lockProgress * 12;
+    const detectedColor = dualLaneMode ? "#c9d7ff" : "#a2ffe0";
+    const activeColor = dualLaneMode ? "#d2c6ff" : "#ffd195";
+    const detectedGlow = dualLaneMode ? "#9fb5ff" : "#73f9c9";
+    const activeGlow = dualLaneMode ? "#a88aff" : "#ffb56e";
+    const glowRadius = source.detected ? dualLaneMode ? 23 : 19 : 8 + lockProgress * 12;
     const glow = labContext.createRadialGradient(source.x, source.y, 1, source.x, source.y, glowRadius);
     glow.addColorStop(0, source.detected
-      ? "rgba(146, 255, 224, 0.96)"
-      : `rgba(255, 184, 108, ${0.08 + lockProgress * 0.72})`);
-    glow.addColorStop(1, "rgba(255, 156, 91, 0)");
+      ? dualLaneMode ? "rgba(172, 196, 255, 0.98)" : "rgba(146, 255, 224, 0.96)"
+      : dualLaneMode
+        ? `rgba(169, 139, 255, ${0.08 + lockProgress * 0.78})`
+        : `rgba(255, 184, 108, ${0.08 + lockProgress * 0.72})`);
+    glow.addColorStop(1, dualLaneMode ? "rgba(111, 142, 255, 0)" : "rgba(255, 156, 91, 0)");
     labContext.save();
     labContext.globalCompositeOperation = "lighter";
     labContext.fillStyle = glow;
@@ -729,35 +812,42 @@ function drawHeatSources(timestamp) {
     labContext.fill();
     labContext.beginPath();
     labContext.arc(source.x, source.y, source.detected ? 4.5 : 2 + lockProgress * 2, 0, Math.PI * 2);
-    labContext.fillStyle = source.detected ? "#a2ffe0" : "#ffd195";
-    labContext.shadowColor = source.detected ? "#73f9c9" : "#ffb56e";
+    labContext.fillStyle = source.detected ? detectedColor : activeColor;
+    labContext.shadowColor = source.detected ? detectedGlow : activeGlow;
     labContext.shadowBlur = source.detected ? 15 : 4 + lockProgress * 8;
     labContext.fill();
 
     if (source.detected) {
-      for (let ring = 0; ring < 3; ring += 1) {
-        const wave = (age / 800 + ring / 3) % 1;
+      const ringCount = dualLaneMode ? 4 : 3;
+      const ringDuration = dualLaneMode ? 1050 : 800;
+      for (let ring = 0; ring < ringCount; ring += 1) {
+        const wave = (age / ringDuration + ring / ringCount) % 1;
         labContext.beginPath();
-        labContext.arc(source.x, source.y, 6 + wave * 38, 0, Math.PI * 2);
-        labContext.strokeStyle = `rgba(123, 255, 218, ${(1 - wave) * 0.8})`;
+        labContext.arc(source.x, source.y, 6 + wave * (dualLaneMode ? 48 : 38), 0, Math.PI * 2);
+        labContext.strokeStyle = dualLaneMode
+          ? `rgba(147, 176, 255, ${(1 - wave) * 0.82})`
+          : `rgba(123, 255, 218, ${(1 - wave) * 0.8})`;
         labContext.lineWidth = 1.5;
-        labContext.shadowColor = "#80ffdb";
+        labContext.shadowColor = dualLaneMode ? "#91adff" : "#80ffdb";
         labContext.shadowBlur = 8;
         labContext.stroke();
       }
-      if (age < 1250) {
+      const rewardDuration = dualLaneMode ? 1550 : 1250;
+      if (age < rewardDuration) {
         labContext.globalCompositeOperation = "source-over";
-        labContext.globalAlpha = 1 - age / 1250;
-        labContext.fillStyle = "#ccffed";
+        labContext.globalAlpha = 1 - age / rewardDuration;
+        labContext.fillStyle = dualLaneMode ? "#e1e8ff" : "#ccffed";
         labContext.font = "bold 17px monospace";
-        labContext.shadowColor = "#68ffcf";
+        labContext.shadowColor = dualLaneMode ? "#93aaff" : "#68ffcf";
         labContext.shadowBlur = 9;
-        labContext.fillText(`+${source.detectedReward}`, source.x + 10, source.y - 12 - age / 1250 * 16);
+        labContext.fillText(`+${source.detectedReward}`, source.x + 10, source.y - 12 - age / rewardDuration * 16);
       }
     } else {
       labContext.beginPath();
       labContext.arc(source.x, source.y, 5 + lockProgress * 11, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * lockProgress);
-      labContext.strokeStyle = `rgba(255, 210, 145, ${pulse})`;
+      labContext.strokeStyle = dualLaneMode
+        ? `rgba(199, 185, 255, ${pulse})`
+        : `rgba(255, 210, 145, ${pulse})`;
       labContext.lineWidth = 1.4;
       labContext.stroke();
     }
@@ -766,17 +856,31 @@ function drawHeatSources(timestamp) {
 }
 
 function drawRhythmEffects(timestamp) {
-  const beatDuration = levels[sessionLevelId].beatDuration;
+  const rhythm = levels[sessionLevelId];
+  const beatDuration = rhythm.beatDuration;
   const phase = (rhythmElapsed % beatDuration) / beatDuration;
-  const pulseRadius = 5 + phase * 20;
   labContext.save();
-  labContext.beginPath();
-  labContext.arc(506, 107, pulseRadius, 0, Math.PI * 2);
-  labContext.strokeStyle = `rgba(116, 255, 219, ${0.46 * (1 - phase)})`;
-  labContext.lineWidth = 1.2;
-  labContext.shadowColor = "#6fffd2";
-  labContext.shadowBlur = 8;
-  labContext.stroke();
+  if (rhythm.laneYs) {
+    rhythm.laneYs.forEach((laneY, index) => {
+      const lanePhase = (phase + index * 0.42) % 1;
+      labContext.beginPath();
+      labContext.arc(506, laneY, 5 + lanePhase * 18, 0, Math.PI * 2);
+      labContext.strokeStyle = `rgba(148, 172, 255, ${0.42 * (1 - lanePhase)})`;
+      labContext.lineWidth = 1.2;
+      labContext.shadowColor = "#9cadff";
+      labContext.shadowBlur = 9;
+      labContext.stroke();
+    });
+  } else {
+    const pulseRadius = 5 + phase * 20;
+    labContext.beginPath();
+    labContext.arc(506, 107, pulseRadius, 0, Math.PI * 2);
+    labContext.strokeStyle = `rgba(116, 255, 219, ${0.46 * (1 - phase)})`;
+    labContext.lineWidth = 1.2;
+    labContext.shadowColor = "#6fffd2";
+    labContext.shadowBlur = 8;
+    labContext.stroke();
+  }
 
   if (lastAccuracyEvent) {
     const age = Math.max(0, timestamp - lastAccuracyEvent.at);
@@ -793,9 +897,87 @@ function drawRhythmEffects(timestamp) {
   labContext.restore();
 }
 
+function drawDualLaneChambers(driveFraction, timestamp) {
+  const lanes = levels[sessionLevelId].laneYs;
+  const baseGradient = labContext.createLinearGradient(0, 187, 0, 211);
+  baseGradient.addColorStop(0, "#8290b0");
+  baseGradient.addColorStop(0.2, "#36415a");
+  baseGradient.addColorStop(0.66, "#171e31");
+  baseGradient.addColorStop(1, "#697897");
+  roundedRect(labContext, 337, 190, 326, 13, 5);
+  labContext.fillStyle = baseGradient;
+  labContext.fill();
+  labContext.strokeStyle = "rgba(173, 191, 255, 0.48)";
+  labContext.lineWidth = 1;
+  labContext.stroke();
+  labContext.fillStyle = "rgba(193, 204, 255, 0.72)";
+  [353, 647].forEach((x) => {
+    labContext.beginPath();
+    labContext.arc(x, 196, 2, 0, Math.PI * 2);
+    labContext.fill();
+  });
+
+  lanes.forEach((laneY, index) => {
+    const channelPulse = 0.5 + (Math.sin(timestamp / 520 + index * 1.2) + 1) * 0.2;
+    const channelGlow = labContext.createRadialGradient(506, laneY, 2, 506, laneY, 174);
+    channelGlow.addColorStop(0, `rgba(116, 145, 255, ${0.08 + driveFraction * 0.1 + channelPulse * 0.04})`);
+    channelGlow.addColorStop(0.62, `rgba(82, 104, 226, ${0.025 + channelPulse * 0.025})`);
+    channelGlow.addColorStop(1, "rgba(81, 110, 232, 0)");
+    labContext.fillStyle = channelGlow;
+    labContext.fillRect(330, laneY - 42, 352, 84);
+
+    labContext.save();
+    labContext.shadowColor = "rgba(128, 159, 255, 0.52)";
+    labContext.shadowBlur = 15;
+    roundedRect(labContext, 348, laneY - 29, 316, 58, 23);
+    const chamberGlass = labContext.createLinearGradient(352, laneY - 27, 660, laneY + 27);
+    chamberGlass.addColorStop(0, "rgba(185, 201, 255, 0.19)");
+    chamberGlass.addColorStop(0.18, "rgba(80, 100, 184, 0.17)");
+    chamberGlass.addColorStop(0.52, "rgba(26, 38, 72, 0.5)");
+    chamberGlass.addColorStop(0.84, "rgba(107, 129, 220, 0.16)");
+    chamberGlass.addColorStop(1, "rgba(183, 193, 255, 0.2)");
+    labContext.fillStyle = chamberGlass;
+    labContext.fill();
+    labContext.shadowBlur = 0;
+    labContext.strokeStyle = `rgba(174, 193, 255, ${0.46 + channelPulse * 0.18})`;
+    labContext.lineWidth = 1.3;
+    labContext.stroke();
+
+    roundedRect(labContext, 361, laneY - 21, 290, 42, 17);
+    labContext.fillStyle = "rgba(6, 11, 27, 0.62)";
+    labContext.fill();
+    labContext.strokeStyle = "rgba(148, 169, 251, 0.28)";
+    labContext.lineWidth = 1;
+    labContext.stroke();
+
+    labContext.setLineDash([3, 7]);
+    labContext.strokeStyle = `rgba(159, 178, 255, ${0.2 + channelPulse * 0.12})`;
+    labContext.beginPath();
+    labContext.moveTo(377, laneY);
+    labContext.lineTo(635, laneY);
+    labContext.stroke();
+    labContext.setLineDash([]);
+
+    labContext.fillStyle = "rgba(214, 222, 255, 0.66)";
+    labContext.font = "6px monospace";
+    labContext.textAlign = "left";
+    labContext.fillText(`THERMAL ARRAY 0${index + 1}`, 379, laneY - 10);
+    [355, 657].forEach((x) => {
+      labContext.fillStyle = "#a7b8ff";
+      labContext.fillRect(x, laneY - 9, 4, 18);
+      labContext.beginPath();
+      labContext.arc(x + 2, laneY, 2, 0, Math.PI * 2);
+      labContext.fillStyle = `rgba(191, 205, 255, ${0.52 + channelPulse * 0.4})`;
+      labContext.fill();
+    });
+    labContext.restore();
+  });
+}
+
 function drawLaboratory(timestamp = 0) {
   const bounds = elements.labCanvas.getBoundingClientRect();
   if (!bounds.width || !bounds.height) return;
+  const dualLaneMode = Boolean(levels[sessionLevelId].laneYs);
   const driveFraction = Number(elements.drive.value) / 100;
   const beamTarget = getBeamStopPoint(getBeamTarget(timestamp));
   const beamTargetX = beamTarget.x;
@@ -815,22 +997,22 @@ function drawLaboratory(timestamp = 0) {
   labContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
   labContext.scale(bounds.width / 900, bounds.height / 230);
   const background = labContext.createLinearGradient(0, 0, 900, 230);
-  background.addColorStop(0, "#182128");
-  background.addColorStop(0.46, "#172327");
-  background.addColorStop(1, "#101820");
+  background.addColorStop(0, dualLaneMode ? "#20213a" : "#182128");
+  background.addColorStop(0.46, dualLaneMode ? "#1b2038" : "#172327");
+  background.addColorStop(1, dualLaneMode ? "#111727" : "#101820");
   labContext.fillStyle = background;
   labContext.fillRect(0, 0, 900, 230);
 
   const wallGlow = labContext.createRadialGradient(525, 113, 20, 525, 113, 390);
-  wallGlow.addColorStop(0, "rgba(60, 147, 132, 0.16)");
-  wallGlow.addColorStop(1, "rgba(11, 18, 24, 0)");
+  wallGlow.addColorStop(0, dualLaneMode ? "rgba(103, 115, 222, 0.2)" : "rgba(60, 147, 132, 0.16)");
+  wallGlow.addColorStop(1, dualLaneMode ? "rgba(13, 15, 31, 0)" : "rgba(11, 18, 24, 0)");
   labContext.fillStyle = wallGlow;
   labContext.fillRect(0, 0, 900, 230);
 
   labContext.fillStyle = "rgba(7, 11, 15, 0.25)";
   labContext.fillRect(18, 0, 3, 230);
   labContext.fillRect(882, 0, 3, 230);
-  labContext.strokeStyle = "rgba(154, 181, 180, 0.09)";
+  labContext.strokeStyle = dualLaneMode ? "rgba(165, 172, 232, 0.1)" : "rgba(154, 181, 180, 0.09)";
   labContext.lineWidth = 1;
   [36, 115, 194, 742, 821, 864].forEach((x) => {
     labContext.beginPath();
@@ -838,7 +1020,7 @@ function drawLaboratory(timestamp = 0) {
     labContext.lineTo(x, 230);
     labContext.stroke();
   });
-  labContext.fillStyle = "rgba(178, 198, 192, 0.34)";
+  labContext.fillStyle = dualLaneMode ? "rgba(191, 194, 230, 0.4)" : "rgba(178, 198, 192, 0.34)";
   [[28, 19], [28, 211], [872, 19], [872, 211], [755, 18], [755, 212]].forEach(([x, y]) => {
     labContext.beginPath();
     labContext.arc(x, y, 2, 0, Math.PI * 2);
@@ -846,73 +1028,86 @@ function drawLaboratory(timestamp = 0) {
   });
   for (let index = 0; index < 8; index += 1) {
     const x = 40 + index * 39;
-    labContext.fillStyle = `rgba(122, 160, 159, ${0.05 + index % 3 * 0.015})`;
+    labContext.fillStyle = dualLaneMode
+      ? `rgba(133, 146, 206, ${0.06 + index % 3 * 0.018})`
+      : `rgba(122, 160, 159, ${0.05 + index % 3 * 0.015})`;
     labContext.fillRect(x, 207, 20, 1);
   }
 
-  const equipmentShadow = labContext.createRadialGradient(515, 178, 8, 515, 178, 195);
+  const shadowY = dualLaneMode ? 208 : 178;
+  const equipmentShadow = labContext.createRadialGradient(515, shadowY, 8, 515, shadowY, 195);
   equipmentShadow.addColorStop(0, "rgba(0, 0, 0, 0.49)");
   equipmentShadow.addColorStop(1, "rgba(0, 0, 0, 0)");
   labContext.fillStyle = equipmentShadow;
-  labContext.fillRect(292, 135, 440, 95);
+  labContext.fillRect(292, dualLaneMode ? 185 : 135, 440, dualLaneMode ? 45 : 95);
 
-  labContext.save();
-  labContext.shadowColor = "rgba(79, 218, 201, 0.19)";
-  labContext.shadowBlur = 18;
-  roundedRect(labContext, 363, 38, 302, 142, 42);
-  const glass = labContext.createLinearGradient(365, 45, 662, 164);
-  glass.addColorStop(0, "rgba(166, 225, 217, 0.17)");
-  glass.addColorStop(0.22, "rgba(52, 104, 104, 0.14)");
-  glass.addColorStop(0.52, "rgba(113, 182, 171, 0.07)");
-  glass.addColorStop(0.84, "rgba(176, 226, 215, 0.15)");
-  glass.addColorStop(1, "rgba(41, 86, 84, 0.12)");
-  labContext.fillStyle = glass;
-  labContext.fill();
-  labContext.shadowBlur = 0;
-  labContext.strokeStyle = "rgba(160, 222, 211, 0.55)";
-  labContext.lineWidth = 1.4;
-  labContext.stroke();
-
-  roundedRect(labContext, 376, 51, 276, 114, 35);
-  labContext.fillStyle = "rgba(5, 13, 17, 0.43)";
-  labContext.fill();
-  labContext.strokeStyle = "rgba(129, 189, 181, 0.22)";
-  labContext.lineWidth = 1;
-  labContext.stroke();
-  labContext.restore();
-
-  const radiantGlow = labContext.createRadialGradient(506, 109, 2, 506, 109, 91);
-  radiantGlow.addColorStop(0, `rgba(255, 188, 102, ${0.07 + driveFraction * 0.14})`);
-  radiantGlow.addColorStop(0.28, `rgba(255, 139, 72, ${0.02 + driveFraction * 0.05})`);
-  radiantGlow.addColorStop(1, "rgba(255, 128, 68, 0)");
-  labContext.fillStyle = radiantGlow;
-  labContext.fillRect(408, 26, 196, 166);
-
-  labContext.save();
-  labContext.setLineDash([4, 8]);
-  labContext.strokeStyle = "rgba(118, 211, 186, 0.26)";
-  labContext.lineWidth = 1;
-  labContext.beginPath();
-  labContext.moveTo(398, 107);
-  labContext.lineTo(660, 107);
-  labContext.stroke();
-  labContext.setLineDash([]);
-  labContext.strokeStyle = "rgba(143, 221, 195, 0.32)";
-  [[398, 101, 398, 113], [660, 101, 660, 113]].forEach(([x1, y1, x2, y2]) => {
-    labContext.beginPath();
-    labContext.moveTo(x1, y1);
-    labContext.lineTo(x2, y2);
+  if (dualLaneMode) {
+    drawDualLaneChambers(driveFraction, timestamp);
+    levels[sessionLevelId].laneYs.forEach((laneY, index) => {
+      labContext.fillStyle = "rgba(194, 204, 255, 0.68)";
+      labContext.font = "7px monospace";
+      labContext.textAlign = "left";
+      labContext.fillText(`LANE 0${index + 1}`, 689, laneY + 3);
+    });
+  } else {
+    labContext.save();
+    labContext.shadowColor = "rgba(79, 218, 201, 0.19)";
+    labContext.shadowBlur = 18;
+    roundedRect(labContext, 363, 38, 302, 142, 42);
+    const glass = labContext.createLinearGradient(365, 45, 662, 164);
+    glass.addColorStop(0, "rgba(166, 225, 217, 0.17)");
+    glass.addColorStop(0.22, "rgba(52, 104, 104, 0.14)");
+    glass.addColorStop(0.52, "rgba(113, 182, 171, 0.07)");
+    glass.addColorStop(0.84, "rgba(176, 226, 215, 0.15)");
+    glass.addColorStop(1, "rgba(41, 86, 84, 0.12)");
+    labContext.fillStyle = glass;
+    labContext.fill();
+    labContext.shadowBlur = 0;
+    labContext.strokeStyle = "rgba(160, 222, 211, 0.55)";
+    labContext.lineWidth = 1.4;
     labContext.stroke();
-  });
-  labContext.restore();
+
+    roundedRect(labContext, 376, 51, 276, 114, 35);
+    labContext.fillStyle = "rgba(5, 13, 17, 0.43)";
+    labContext.fill();
+    labContext.strokeStyle = "rgba(129, 189, 181, 0.22)";
+    labContext.lineWidth = 1;
+    labContext.stroke();
+    labContext.restore();
+
+    const radiantGlow = labContext.createRadialGradient(506, 109, 2, 506, 109, 91);
+    radiantGlow.addColorStop(0, `rgba(255, 188, 102, ${0.07 + driveFraction * 0.14})`);
+    radiantGlow.addColorStop(0.28, `rgba(255, 139, 72, ${0.02 + driveFraction * 0.05})`);
+    radiantGlow.addColorStop(1, "rgba(255, 128, 68, 0)");
+    labContext.fillStyle = radiantGlow;
+    labContext.fillRect(408, 26, 196, 166);
+
+    labContext.save();
+    labContext.setLineDash([4, 8]);
+    labContext.strokeStyle = "rgba(118, 211, 186, 0.26)";
+    labContext.lineWidth = 1;
+    labContext.beginPath();
+    labContext.moveTo(398, 107);
+    labContext.lineTo(660, 107);
+    labContext.stroke();
+    labContext.setLineDash([]);
+    labContext.strokeStyle = "rgba(143, 221, 195, 0.32)";
+    [[398, 101, 398, 113], [660, 101, 660, 113]].forEach(([x1, y1, x2, y2]) => {
+      labContext.beginPath();
+      labContext.moveTo(x1, y1);
+      labContext.lineTo(x2, y2);
+      labContext.stroke();
+    });
+    labContext.restore();
+  }
 
   drawScanGates();
   drawHeatSources(timestamp);
 
   const beamGradient = labContext.createLinearGradient(506, 107, beamTargetX, beamTargetY);
-  beamGradient.addColorStop(0, "rgba(109, 255, 228, 0.12)");
-  beamGradient.addColorStop(0.65, "rgba(80, 240, 218, 0.56)");
-  beamGradient.addColorStop(1, "rgba(184, 255, 233, 0.96)");
+  beamGradient.addColorStop(0, dualLaneMode ? "rgba(152, 172, 255, 0.12)" : "rgba(109, 255, 228, 0.12)");
+  beamGradient.addColorStop(0.65, dualLaneMode ? "rgba(129, 151, 255, 0.58)" : "rgba(80, 240, 218, 0.56)");
+  beamGradient.addColorStop(1, dualLaneMode ? "rgba(223, 231, 255, 0.98)" : "rgba(184, 255, 233, 0.96)");
   labContext.save();
   labContext.globalCompositeOperation = "lighter";
   labContext.beginPath();
@@ -920,12 +1115,12 @@ function drawLaboratory(timestamp = 0) {
   labContext.lineTo(beamTargetX, beamTargetY);
   labContext.strokeStyle = beamGradient;
   labContext.lineWidth = 2;
-  labContext.shadowColor = "rgba(93, 255, 224, 0.9)";
+  labContext.shadowColor = dualLaneMode ? "rgba(145, 164, 255, 0.96)" : "rgba(93, 255, 224, 0.9)";
   labContext.shadowBlur = scanEnabled ? 14 : 8;
   labContext.stroke();
   labContext.beginPath();
   labContext.arc(beamTargetX, beamTargetY, scanEnabled ? 4 : 3, 0, Math.PI * 2);
-  labContext.fillStyle = "#ccfff0";
+  labContext.fillStyle = dualLaneMode ? "#e1e8ff" : "#ccfff0";
   labContext.shadowBlur = 13;
   labContext.fill();
   labContext.restore();
@@ -934,9 +1129,9 @@ function drawLaboratory(timestamp = 0) {
   labContext.translate(506, 107);
   labContext.rotate(sensorAngle);
   labContext.save();
-  labContext.shadowColor = "rgba(255, 160, 80, 0.8)";
+  labContext.shadowColor = dualLaneMode ? "rgba(183, 143, 255, 0.88)" : "rgba(255, 160, 80, 0.8)";
   labContext.shadowBlur = 10 + driveFraction * 18;
-  labContext.strokeStyle = "#ffc078";
+  labContext.strokeStyle = dualLaneMode ? "#d9c2ff" : "#ffc078";
   labContext.lineWidth = 2;
   labContext.lineCap = "round";
   labContext.beginPath();
@@ -950,9 +1145,9 @@ function drawLaboratory(timestamp = 0) {
   labContext.stroke();
   labContext.restore();
 
-  labContext.strokeStyle = "rgba(107, 227, 212, 0.8)";
+  labContext.strokeStyle = dualLaneMode ? "rgba(160, 176, 255, 0.88)" : "rgba(107, 227, 212, 0.8)";
   labContext.lineWidth = 2;
-  labContext.shadowColor = "rgba(80, 240, 215, 0.72)";
+  labContext.shadowColor = dualLaneMode ? "rgba(128, 151, 255, 0.82)" : "rgba(80, 240, 215, 0.72)";
   labContext.shadowBlur = 11;
   [[-83, -17, -57, 0], [-83, 17, -57, 0], [57, 0, 83, -17], [57, 0, 83, 17]].forEach(([x1, y1, x2, y2]) => {
     labContext.beginPath();
@@ -961,7 +1156,7 @@ function drawLaboratory(timestamp = 0) {
     labContext.stroke();
   });
   labContext.shadowBlur = 0;
-  labContext.fillStyle = "#a8fff1";
+  labContext.fillStyle = dualLaneMode ? "#d4dcff" : "#a8fff1";
   [[-83, -17], [-83, 17], [83, -17], [83, 17]].forEach(([x, y]) => {
     labContext.beginPath();
     labContext.arc(x, y, 2.2, 0, Math.PI * 2);
@@ -969,68 +1164,75 @@ function drawLaboratory(timestamp = 0) {
   });
   labContext.restore();
 
-  const flangeGradient = labContext.createLinearGradient(0, 157, 0, 188);
-  flangeGradient.addColorStop(0, "#809894");
-  flangeGradient.addColorStop(0.18, "#334345");
-  flangeGradient.addColorStop(0.55, "#182427");
-  flangeGradient.addColorStop(1, "#647a76");
-  roundedRect(labContext, 337, 158, 355, 24, 6);
-  labContext.fillStyle = flangeGradient;
-  labContext.fill();
-  labContext.strokeStyle = "rgba(178, 219, 208, 0.64)";
-  labContext.lineWidth = 1;
-  labContext.stroke();
-  labContext.fillStyle = "#bac8bd";
-  [353, 674].forEach((x) => {
-    labContext.beginPath();
-    labContext.arc(x, 170, 2.2, 0, Math.PI * 2);
+  if (!dualLaneMode) {
+    const flangeGradient = labContext.createLinearGradient(0, 157, 0, 188);
+    flangeGradient.addColorStop(0, "#809894");
+    flangeGradient.addColorStop(0.18, "#334345");
+    flangeGradient.addColorStop(0.55, "#182427");
+    flangeGradient.addColorStop(1, "#647a76");
+    roundedRect(labContext, 337, 158, 355, 24, 6);
+    labContext.fillStyle = flangeGradient;
     labContext.fill();
-  });
-  roundedRect(labContext, 455, 180, 120, 12, 3);
-  labContext.fillStyle = "#263438";
-  labContext.fill();
-  labContext.strokeStyle = "rgba(136, 171, 163, 0.34)";
-  labContext.stroke();
-  labContext.fillStyle = "#8ce8db";
-  labContext.fillRect(478, 184, 73, 2);
-  labContext.fillStyle = "rgba(180, 203, 197, 0.5)";
-  labContext.fillRect(426, 193, 178, 5);
-  labContext.fillRect(449, 198, 132, 4);
+    labContext.strokeStyle = "rgba(178, 219, 208, 0.64)";
+    labContext.lineWidth = 1;
+    labContext.stroke();
+    labContext.fillStyle = "#bac8bd";
+    [353, 674].forEach((x) => {
+      labContext.beginPath();
+      labContext.arc(x, 170, 2.2, 0, Math.PI * 2);
+      labContext.fill();
+    });
+    roundedRect(labContext, 455, 180, 120, 12, 3);
+    labContext.fillStyle = "#263438";
+    labContext.fill();
+    labContext.strokeStyle = "rgba(136, 171, 163, 0.34)";
+    labContext.stroke();
+    labContext.fillStyle = "#8ce8db";
+    labContext.fillRect(478, 184, 73, 2);
+    labContext.fillStyle = "rgba(180, 203, 197, 0.5)";
+    labContext.fillRect(426, 193, 178, 5);
+    labContext.fillRect(449, 198, 132, 4);
 
-  labContext.strokeStyle = "rgba(176, 229, 218, 0.42)";
-  labContext.lineWidth = 2;
-  labContext.beginPath();
-  labContext.moveTo(395, 54);
-  labContext.quadraticCurveTo(388, 101, 395, 150);
-  labContext.moveTo(632, 57);
-  labContext.quadraticCurveTo(641, 99, 632, 145);
-  labContext.stroke();
-  labContext.strokeStyle = "rgba(255, 214, 159, 0.24)";
-  labContext.lineWidth = 1;
-  labContext.beginPath();
-  labContext.moveTo(462, 117);
-  labContext.lineTo(557, 117);
-  labContext.stroke();
+    labContext.strokeStyle = "rgba(176, 229, 218, 0.42)";
+    labContext.lineWidth = 2;
+    labContext.beginPath();
+    labContext.moveTo(395, 54);
+    labContext.quadraticCurveTo(388, 101, 395, 150);
+    labContext.moveTo(632, 57);
+    labContext.quadraticCurveTo(641, 99, 632, 145);
+    labContext.stroke();
+    labContext.strokeStyle = "rgba(255, 214, 159, 0.24)";
+    labContext.lineWidth = 1;
+    labContext.beginPath();
+    labContext.moveTo(462, 117);
+    labContext.lineTo(557, 117);
+    labContext.stroke();
+  }
 
   labParticles.forEach((particle) => {
     const y = (particle.y - timestamp / 1000 * particle.speed + 230) % 230;
     const pulse = 0.42 + (Math.sin(timestamp / 640 + particle.phase) + 1) * 0.23;
-    const insideChamber = particle.x > 385 && particle.x < 650 && y > 55 && y < 159;
+    const insideChamber = dualLaneMode
+      ? particle.x > 355 && particle.x < 660 && (y > 40 && y < 96 || y > 120 && y < 176)
+      : particle.x > 385 && particle.x < 650 && y > 55 && y < 159;
     labContext.beginPath();
     labContext.arc(particle.x, y, particle.radius, 0, Math.PI * 2);
     labContext.fillStyle = insideChamber
-      ? `rgba(160, 245, 222, ${pulse})`
-      : `rgba(122, 203, 187, ${pulse * 0.58})`;
-    labContext.shadowColor = insideChamber ? "#78f1d5" : "#49a891";
+      ? dualLaneMode ? `rgba(191, 203, 255, ${pulse})` : `rgba(160, 245, 222, ${pulse})`
+      : dualLaneMode ? `rgba(142, 154, 235, ${pulse * 0.62})` : `rgba(122, 203, 187, ${pulse * 0.58})`;
+    labContext.shadowColor = insideChamber
+      ? dualLaneMode ? "#a9baff" : "#78f1d5"
+      : dualLaneMode ? "#7587de" : "#49a891";
     labContext.shadowBlur = insideChamber ? 8 : 4;
     labContext.fill();
   });
   labContext.shadowBlur = 0;
   labContext.fillStyle = "rgba(148, 180, 174, 0.55)";
   labContext.font = "8px monospace";
-  labContext.fillText("VACUUM CELL  /  01", 707, 52);
-  labContext.fillStyle = "rgba(111, 164, 154, 0.7)";
-  labContext.fillText("W  ·  0.02 mm", 707, 67);
+  labContext.fillStyle = dualLaneMode ? "rgba(186, 197, 255, 0.74)" : "rgba(148, 180, 174, 0.55)";
+  labContext.fillText(dualLaneMode ? "DUAL ARRAY  /  02" : "VACUUM CELL  /  01", 707, 52);
+  labContext.fillStyle = dualLaneMode ? "rgba(145, 160, 238, 0.82)" : "rgba(111, 164, 154, 0.7)";
+  labContext.fillText(dualLaneMode ? "Pt  ·  2 CHANNELS" : "W  ·  0.02 mm", 707, 67);
   drawRhythmEffects(timestamp);
 }
 

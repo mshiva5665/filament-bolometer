@@ -93,7 +93,7 @@
           <div class="instruction-grid">
             <article><span>01</span><h3>Choose a run</h3><p>Select a level or start with Filament Basics to load a beginner detector preset.</p></article>
             <article><span>02</span><h3>Tune the detector</h3><p>Adjust drive current and incident power to change temperature and resistance.</p></article>
-            <article><span>03</span><h3>Clear and collect</h3><p>Lock all three hidden signatures for two beats each. Pass the two shutters while their indicators are green to complete the run.</p></article>
+            <article><span>03</span><h3>Clear and collect</h3><p>Aim along a source lane and lock each signal on the beat. Filament Basics adds timed shutters; Thermal Drift challenges you across four sources in two lanes.</p></article>
           </div>
           <button class="menu-back-button" id="back-from-instructions" type="button">← <span>BACK TO MAIN MENU</span></button>
         </section>
@@ -118,7 +118,7 @@
       <section class="game-hud" aria-label="Mission HUD">
         <div class="hud-identity">
           <span class="hud-emblem" aria-hidden="true">⌖</span>
-          <span><small>FIELD SYSTEMS</small><strong>MISSION HUD</strong><small>LOCATE 3 HEAT SOURCES</small></span>
+          <span><small>FIELD SYSTEMS</small><strong>MISSION HUD</strong><small id="hud-mission-objective">LOCATE 3 HEAT SOURCES</small></span>
         </div>
         <div class="hud-cell">
           <span class="hud-label">LEVEL</span>
@@ -143,7 +143,7 @@
         <div class="hud-cell">
           <span class="hud-label">SENSOR</span>
           <strong class="hud-value hud-status-value" id="hud-sensor-status">ONLINE</strong>
-          <small class="hud-detail">TUNGSTEN · W</small>
+          <small class="hud-detail" id="hud-sensor-material">TUNGSTEN · W</small>
         </div>
         <div class="hud-cell hud-energy-cell">
           <span class="hud-label">ENERGY</span>
@@ -197,11 +197,11 @@
           <div class="panel-heading">
             <div>
               <p class="eyebrow" id="experiment-number">EXPERIMENT 001 · BEGINNER</p>
-              <h1>Filament<br>basics</h1>
+              <h1 id="experiment-title">Filament basics</h1>
             </div>
             <span class="experiment-icon" aria-hidden="true">◉</span>
           </div>
-          <p class="panel-intro">A calm guided calibration. Lock all three hidden signatures and catch the two shutters on green beats.</p>
+          <p class="panel-intro" id="experiment-description">A calm guided calibration. Lock all three hidden signatures and catch the two shutters on green beats.</p>
 
           <div class="control-section">
             <div class="section-label"><span>01</span> DETECTOR SETUP</div>
@@ -242,19 +242,19 @@
         <section class="instrument" aria-label="Bolometer simulation dashboard">
           <div class="instrument-heading">
             <div>
-              <p class="eyebrow">DETECTOR ARRAY <span class="heading-separator">/</span> CHANNEL 01</p>
+              <p class="eyebrow" id="instrument-array-label">DETECTOR ARRAY <span class="heading-separator">/</span> CHANNEL 01</p>
               <h2>Bolometer response</h2>
               <span class="active-level" id="active-level">LEVEL 01 <i>·</i> FILAMENT BASICS</span>
             </div>
             <button class="run-button" id="run-toggle" type="button" aria-label="Pause simulation"><span class="run-icon" aria-hidden="true">Ⅱ</span><span>PAUSE</span></button>
           </div>
 
-          <section class="lab-environment" id="sensor-controls" aria-label="Interactive bolometer sensor. Move the mouse or use WASD and arrow keys to aim. Press Space to toggle the scanning beam." aria-describedby="sensor-help" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight W A S D Space" tabindex="0">
-            <canvas id="lab-canvas" role="img" aria-label="Glowing tungsten filament and timed scan shutters inside a glass vacuum chamber"></canvas>
+          <section class="lab-environment" id="sensor-controls" aria-label="Interactive bolometer sensor. Move the mouse or use WASD and arrow keys to aim along the single lane. Press Space to toggle the scanning beam." aria-describedby="sensor-help" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight W A S D Space" tabindex="0">
+            <canvas id="lab-canvas" role="img" aria-label="Glowing tungsten filament and three hidden heat sources behind timed shutters in a glass vacuum chamber"></canvas>
             <div class="lab-caption">
-              <p class="eyebrow">LEVEL 01 <span>/</span> GUIDED CALIBRATION</p>
-              <h3>Filament basics</h3>
-              <span class="lab-caption-detail">ONE LANE · 3 SOURCES · 2 SHUTTERS</span>
+              <p class="eyebrow" id="lab-level-label">LEVEL 01 / GUIDED CALIBRATION</p>
+              <h3 id="lab-chamber-title">Filament basics</h3>
+              <span class="lab-caption-detail" id="lab-chamber-detail">ONE LANE · 3 SOURCES · 2 SHUTTERS</span>
             </div>
             <div class="pressure-tag"><span class="pressure-dot"></span> 1.2 × 10⁻³ Pa <span class="pressure-divider">/</span> HIGH VACUUM</div>
             <div class="aim-reticle" id="aim-reticle" aria-hidden="true"><span></span></div>
@@ -281,7 +281,7 @@
           <div class="target-progress" aria-label="Current target detection progress">
             <div class="target-progress-head"><span id="target-progress-label">DETECTION LOCK</span><strong id="target-progress-count">0 / 2</strong></div>
             <span class="target-progress-meter" id="target-progress-meter" role="progressbar" aria-label="Current target lock progress" aria-valuemin="0" aria-valuemax="2" aria-valuenow="0"><span id="target-progress-fill"></span></span>
-            <small id="gate-clearance">SHUTTERS 0 / 2 CLEARED</small>
+            <small id="mission-progress-detail">SHUTTERS 0 / 2 CLEARED</small>
           </div>
 
           <div class="readouts">
@@ -322,7 +322,7 @@
                 <div class="chamber-ring ring-outer"></div><div class="chamber-ring ring-inner"></div>
                 <div class="filament"><i></i><i></i><i></i><i></i><i></i></div>
                 <div class="chamber-terminal terminal-left"></div><div class="chamber-terminal terminal-right"></div>
-                <span class="schematic-label label-top">W / 0.02 mm</span><span class="schematic-label label-bottom">VACUUM CELL · 1.2 × 10⁻³ Pa</span>
+                <span class="schematic-label label-top" id="schematic-material">W / 0.02 mm</span><span class="schematic-label label-bottom" id="schematic-chamber">VACUUM CELL · 1.2 × 10⁻³ Pa</span>
                 <span class="beam beam-one"></span><span class="beam beam-two"></span><span class="beam beam-three"></span>
               </div>
             </section>
