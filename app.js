@@ -33,6 +33,21 @@ const elements = {
   returnToMenu: document.querySelector("#return-to-menu"),
   experimentNumber: document.querySelector("#experiment-number"),
   activeLevel: document.querySelector("#active-level"),
+  hudLevel: document.querySelector("#hud-level"),
+  hudLevelName: document.querySelector("#hud-level-name"),
+  hudScore: document.querySelector("#hud-score"),
+  hudTimer: document.querySelector("#hud-timer"),
+  hudSourceCount: document.querySelector("#hud-source-count"),
+  hudSensorStatus: document.querySelector("#hud-sensor-status"),
+  hudEnergy: document.querySelector("#hud-energy"),
+  hudEnergyMeter: document.querySelector("#hud-energy-meter"),
+  hudEnergyBar: document.querySelector("#hud-energy-bar"),
+  hudEnergyCell: document.querySelector(".hud-energy-cell"),
+  hudScanCell: document.querySelector(".hud-scan-cell"),
+  hudScanStatus: document.querySelector("#hud-scan-status"),
+  hudScanDetail: document.querySelector("#hud-scan-detail"),
+  missionComplete: document.querySelector("#mission-complete"),
+  replayLevel: document.querySelector("#replay-level"),
   chart: document.querySelector("#response-chart"),
   labCanvas: document.querySelector("#lab-canvas"),
   drive: document.querySelector("#drive"),
@@ -59,12 +74,23 @@ const labParticles = Array.from({ length: 34 }, () => ({
   radius: 0.5 + Math.random() * 1.4,
   phase: Math.random() * Math.PI * 2
 }));
+const heatSources = [
+  { x: 425, y: 70, detected: false },
+  { x: 625, y: 107, detected: false },
+  { x: 425, y: 145, detected: false }
+];
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let running = false;
 let displayedSignal = 2.84;
 const sensorAim = { x: 630, y: 107 };
 let sensorAngle = 0;
 let scanEnabled = true;
+let sessionLevelId = "001";
+let elapsedSeconds = 0;
+let score = 0;
+let sensorEnergy = 100;
+let levelCompleted = false;
+let lastGameTick = performance.now();
 let ambientEnabled = false;
 let audioContext = null;
 let ambientGain = null;
@@ -74,6 +100,88 @@ function showMenuView(view) {
   elements.menuHome.hidden = view !== "home";
   elements.menuLevels.hidden = view !== "levels";
   elements.menuInstructions.hidden = view !== "instructions";
+}
+
+function updateGameHud() {
+  const minutes = String(Math.floor(elapsedSeconds / 60)).padStart(2, "0");
+  const seconds = String(Math.floor(elapsedSeconds % 60)).padStart(2, "0");
+  const detectedCount = heatSources.filter((source) => source.detected).length;
+  const displayedEnergy = Math.ceil(sensorEnergy);
+
+  elements.hudLevel.textContent = String(Number(sessionLevelId)).padStart(2, "0");
+  elements.hudLevelName.textContent = levels[sessionLevelId].name.toUpperCase();
+  elements.hudScore.textContent = String(score).padStart(4, "0");
+  elements.hudTimer.textContent = `${minutes}:${seconds}`;
+  elements.hudSourceCount.innerHTML = `${detectedCount} <span>/ ${heatSources.length}</span>`;
+  elements.hudSensorStatus.textContent = levelCompleted
+    ? "LOCKED"
+    : sensorEnergy <= 0 ? "OFFLINE" : !running ? "PAUSED" : scanEnabled ? "TRACKING" : "STANDBY";
+  elements.hudEnergy.textContent = `${displayedEnergy}%`;
+  elements.hudEnergyMeter.setAttribute("aria-valuenow", String(displayedEnergy));
+  elements.hudEnergyBar.style.width = `${sensorEnergy}%`;
+  elements.hudEnergyCell.classList.toggle("low-energy", displayedEnergy <= 20);
+  elements.hudScanStatus.textContent = scanEnabled ? "ACTIVE" : "STANDBY";
+  elements.hudScanDetail.textContent = scanEnabled ? "SWEEPING" : "SCAN PAUSED";
+  elements.hudScanCell.classList.toggle("is-active", scanEnabled);
+}
+
+function getBeamTarget(timestamp) {
+  const sweepTime = timestamp / 1000;
+  const animateSweep = scanEnabled && !reducedMotion.matches;
+  return {
+    x: Math.max(325, Math.min(870, sensorAim.x + (animateSweep ? Math.sin(sweepTime * 1.55) * 86 : 0))),
+    y: Math.max(28, Math.min(190, sensorAim.y + (animateSweep ? Math.sin(sweepTime * 1.08) * 23 : 0)))
+  };
+}
+
+function distanceToSegment(point, end) {
+  const startX = 506;
+  const startY = 107;
+  const deltaX = end.x - startX;
+  const deltaY = end.y - startY;
+  const segmentLength = deltaX * deltaX + deltaY * deltaY;
+  const projection = segmentLength === 0
+    ? 0
+    : Math.max(0, Math.min(1, ((point.x - startX) * deltaX + (point.y - startY) * deltaY) / segmentLength));
+  const closestX = startX + projection * deltaX;
+  const closestY = startY + projection * deltaY;
+  return Math.hypot(point.x - closestX, point.y - closestY);
+}
+
+function completeLevel() {
+  if (levelCompleted) return;
+  levelCompleted = true;
+  elements.missionComplete.hidden = false;
+  setRunning(false);
+  elements.runToggle.disabled = true;
+  elements.scanToggle.disabled = true;
+  setScanEnabled(false);
+}
+
+function updateGameState() {
+  const now = performance.now();
+  const elapsed = Math.max(0, Math.min(0.1, (now - lastGameTick) / 1000));
+  lastGameTick = now;
+  if (elements.appShell.hidden || !running || levelCompleted) return;
+
+  elapsedSeconds += elapsed;
+  if (scanEnabled) sensorEnergy = Math.max(0, sensorEnergy - elapsed * 0.42);
+  else sensorEnergy = Math.min(100, sensorEnergy + elapsed * 1.4);
+
+  if (scanEnabled && sensorEnergy > 0) {
+    const beamTarget = getBeamTarget(now);
+    let foundSource = false;
+    heatSources.forEach((source) => {
+      if (source.detected || distanceToSegment(source, beamTarget) > 11) return;
+      source.detected = true;
+      score += 250;
+      foundSource = true;
+    });
+    if (foundSource && heatSources.every((source) => source.detected)) completeLevel();
+  }
+
+  if (sensorEnergy <= 0 && scanEnabled) setScanEnabled(false);
+  updateGameHud();
 }
 
 function startLevel(levelId) {
@@ -87,12 +195,30 @@ function startLevel(levelId) {
   elements.appShell.hidden = false;
   elements.experimentNumber.textContent = `EXPERIMENT ${levelId}`;
   elements.activeLevel.textContent = `LEVEL ${Number(levelId)} · ${level.name.toUpperCase()}`;
+  sessionLevelId = levelId;
+  elapsedSeconds = 0;
+  score = 0;
+  sensorEnergy = 100;
+  levelCompleted = false;
+  sensorAim.x = 630;
+  sensorAim.y = 107;
+  sensorAngle = 0;
+  heatSources.forEach((source) => {
+    source.detected = false;
+  });
+  elements.missionComplete.hidden = true;
   elements.drive.value = String(level.drive);
   elements.irradiance.value = String(level.irradiance);
   elements.material.value = level.material;
+  elements.runToggle.disabled = false;
+  elements.scanToggle.disabled = false;
+  updateAimReadout();
+  setScanEnabled(true);
   setRunning(true);
+  lastGameTick = performance.now();
   updateReadouts();
   history.fill(displayedSignal);
+  updateGameHud();
   drawChart();
   drawLaboratory();
   window.requestAnimationFrame(animateLaboratory);
@@ -157,10 +283,21 @@ function handleSensorKeydown(event) {
 }
 
 function setScanEnabled(enabled) {
+  if (enabled && (sensorEnergy <= 0 || levelCompleted)) {
+    scanEnabled = false;
+    elements.scanToggle.setAttribute("aria-pressed", "false");
+    elements.scanToggle.setAttribute("aria-label", "Resume scanning beam");
+    elements.scanState.textContent = "OFF";
+    elements.scanToggle.disabled = levelCompleted;
+    updateGameHud();
+    return;
+  }
   scanEnabled = enabled;
   elements.scanToggle.setAttribute("aria-pressed", String(scanEnabled));
   elements.scanToggle.setAttribute("aria-label", scanEnabled ? "Pause scanning beam" : "Resume scanning beam");
   elements.scanState.textContent = scanEnabled ? "ON" : "OFF";
+  elements.scanToggle.disabled = levelCompleted;
+  updateGameHud();
   drawLaboratory(performance.now());
 }
 
@@ -227,13 +364,35 @@ function roundedRect(context, x, y, width, height, radius) {
   context.closePath();
 }
 
+function drawHeatSources(timestamp) {
+  heatSources.forEach((source, index) => {
+    const pulse = 0.6 + (Math.sin(timestamp / 480 + index) + 1) * 0.18;
+    const glow = labContext.createRadialGradient(source.x, source.y, 1, source.x, source.y, source.detected ? 16 : 10);
+    glow.addColorStop(0, source.detected ? "rgba(120, 255, 214, 0.85)" : `rgba(255, 180, 100, ${pulse})`);
+    glow.addColorStop(1, "rgba(255, 156, 91, 0)");
+    labContext.save();
+    labContext.globalCompositeOperation = "lighter";
+    labContext.fillStyle = glow;
+    labContext.beginPath();
+    labContext.arc(source.x, source.y, source.detected ? 16 : 10, 0, Math.PI * 2);
+    labContext.fill();
+    labContext.beginPath();
+    labContext.arc(source.x, source.y, source.detected ? 4 : 2.5, 0, Math.PI * 2);
+    labContext.fillStyle = source.detected ? "#a2ffe0" : "#ffd195";
+    labContext.shadowColor = source.detected ? "#73f9c9" : "#ffb56e";
+    labContext.shadowBlur = source.detected ? 12 : 6;
+    labContext.fill();
+    labContext.restore();
+  });
+}
+
 function drawLaboratory(timestamp = 0) {
   const bounds = elements.labCanvas.getBoundingClientRect();
   if (!bounds.width || !bounds.height) return;
   const driveFraction = Number(elements.drive.value) / 100;
-  const sweepTime = timestamp / 1000;
-  const beamTargetX = Math.max(325, Math.min(870, sensorAim.x + (scanEnabled ? Math.sin(sweepTime * 1.55) * 86 : 0)));
-  const beamTargetY = Math.max(28, Math.min(190, sensorAim.y + (scanEnabled ? Math.sin(sweepTime * 1.08) * 23 : 0)));
+  const beamTarget = getBeamTarget(timestamp);
+  const beamTargetX = beamTarget.x;
+  const beamTargetY = beamTarget.y;
   const targetAngle = Math.atan2(beamTargetY - 107, beamTargetX - 506);
   const angleDifference = Math.atan2(Math.sin(targetAngle - sensorAngle), Math.cos(targetAngle - sensorAngle));
   sensorAngle += angleDifference * (reducedMotion.matches ? 1 : 0.14);
@@ -321,6 +480,8 @@ function drawLaboratory(timestamp = 0) {
   radiantGlow.addColorStop(1, "rgba(255, 128, 68, 0)");
   labContext.fillStyle = radiantGlow;
   labContext.fillRect(408, 26, 196, 166);
+
+  drawHeatSources(timestamp);
 
   const beamGradient = labContext.createLinearGradient(506, 107, beamTargetX, beamTargetY);
   beamGradient.addColorStop(0, "rgba(109, 255, 228, 0.12)");
@@ -566,6 +727,7 @@ function setRunning(nextRunning) {
     ? '<span class="run-icon" aria-hidden="true">Ⅱ</span><span>PAUSE</span>'
     : '<span class="run-icon" aria-hidden="true">▶</span><span>RESUME</span>';
   elements.runToggle.setAttribute("aria-label", running ? "Pause simulation" : "Resume simulation");
+  updateGameHud();
 }
 
 [elements.drive, elements.irradiance].forEach((control) => {
@@ -574,6 +736,7 @@ function setRunning(nextRunning) {
 elements.material.addEventListener("change", updateReadouts);
 elements.runToggle.addEventListener("click", () => setRunning(!running));
 elements.reset.addEventListener("click", () => startLevel("001"));
+elements.replayLevel.addEventListener("click", () => startLevel(sessionLevelId));
 elements.playGame.addEventListener("click", () => startLevel("001"));
 elements.levelSelect.addEventListener("click", () => showMenuView("levels"));
 elements.instructions.addEventListener("click", () => showMenuView("instructions"));
@@ -615,7 +778,9 @@ updateAimReadout();
 setScanEnabled(scanEnabled);
 setRunning(false);
 updateReadouts();
+updateGameHud();
 updateClock();
 drawChart();
 window.setInterval(takeSample, 500);
+window.setInterval(updateGameState, 50);
 window.setInterval(updateClock, 1000);

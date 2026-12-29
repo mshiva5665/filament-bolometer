@@ -115,6 +115,54 @@
         </div>
       </header>
 
+      <section class="game-hud" aria-label="Mission HUD">
+        <div class="hud-identity">
+          <span class="hud-emblem" aria-hidden="true">⌖</span>
+          <span><small>FIELD SYSTEMS</small><strong>MISSION HUD</strong><small>LOCATE 3 HEAT SOURCES</small></span>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-label">LEVEL</span>
+          <strong class="hud-value" id="hud-level">01</strong>
+          <small class="hud-detail" id="hud-level-name">FIRST LIGHT</small>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-label">SCORE</span>
+          <strong class="hud-value" id="hud-score">0000</strong>
+          <small class="hud-detail">THERMAL DATA</small>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-label">ELAPSED</span>
+          <strong class="hud-value" id="hud-timer" role="timer" aria-label="Experiment elapsed time">00:00</strong>
+          <small class="hud-detail">ACTIVE TIME</small>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-label">HEAT SOURCES</span>
+          <strong class="hud-value" id="hud-source-count" aria-live="polite">0 <span>/ 3</span></strong>
+          <small class="hud-detail">DETECTED</small>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-label">SENSOR</span>
+          <strong class="hud-value hud-status-value" id="hud-sensor-status">ONLINE</strong>
+          <small class="hud-detail">TUNGSTEN · W</small>
+        </div>
+        <div class="hud-cell hud-energy-cell">
+          <span class="hud-label">ENERGY</span>
+          <strong class="hud-value" id="hud-energy">100%</strong>
+          <span class="hud-meter" id="hud-energy-meter" role="progressbar" aria-label="Sensor energy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="hud-energy-bar"></span></span>
+        </div>
+        <div class="hud-cell hud-scan-cell">
+          <span class="hud-label">SCANNING</span>
+          <strong class="hud-value hud-status-value"><span class="hud-scan-dot" id="hud-scan-dot"></span><span id="hud-scan-status">ACTIVE</span></strong>
+          <small class="hud-detail" id="hud-scan-detail">SWEEP ENABLED</small>
+        </div>
+      </section>
+      <div class="mission-complete" id="mission-complete" role="status" hidden>
+        <span class="completion-mark" aria-hidden="true">✓</span>
+        <strong>LEVEL COMPLETE</strong>
+        <span>ALL 3 HEAT SOURCES DETECTED <i>·</i> +750 DATA</span>
+        <button id="replay-level" type="button">REPLAY LEVEL <span aria-hidden="true">↻</span></button>
+      </div>
+
       <main class="workspace">
         <aside class="control-panel">
           <div class="panel-heading">
