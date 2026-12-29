@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#080b10">
+    <meta name="description" content="A browser-based filament bolometer laboratory simulation.">
+    <title>Filament / Bolometer Lab</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Filament Bolometer Lab home">
+          <span class="brand-mark" aria-hidden="true"><span></span></span>
+          <span>FILAMENT<span class="brand-divider">/</span>LAB</span>
+        </a>
+        <div class="topbar-meta">
+          <span class="system-status"><span class="status-dot"></span> SYSTEM NOMINAL</span>
+          <span class="topbar-time" id="clock">00:00:00 UTC</span>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <aside class="control-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">EXPERIMENT 001</p>
+              <h1>Thermal<br>radiation</h1>
+            </div>
+            <span class="experiment-icon" aria-hidden="true">◉</span>
+          </div>
+          <p class="panel-intro">A real-time model of a resistive filament detector measuring incident radiant power.</p>
+
+          <div class="control-section">
+            <div class="section-label"><span>01</span> DETECTOR SETUP</div>
+            <label class="field-label" for="material">Filament material</label>
+            <div class="select-wrap">
+              <select id="material">
+                <option value="tungsten">Tungsten / W</option>
+                <option value="platinum">Platinum / Pt</option>
+                <option value="nichrome">Nichrome / NiCr</option>
+              </select>
+              <span aria-hidden="true">⌄</span>
+            </div>
+            <div class="field-label slider-label">
+              <label for="drive">Drive current</label>
+              <output id="drive-output" for="drive">62 <small>mA</small></output>
+            </div>
+            <input id="drive" type="range" min="10" max="100" value="62">
+            <div class="range-ends"><span>10 mA</span><span>100 mA</span></div>
+          </div>
+
+          <div class="control-section">
+            <div class="section-label"><span>02</span> RADIATION SOURCE</div>
+            <div class="field-label slider-label">
+              <label for="irradiance">Incident power</label>
+              <output id="irradiance-output" for="irradiance">4.2 <small>mW</small></output>
+            </div>
+            <input id="irradiance" type="range" min="0" max="100" value="42">
+            <div class="range-ends"><span>0 mW</span><span>10 mW</span></div>
+            <div class="source-readout"><span class="source-icon" aria-hidden="true">↗</span><span>Broadband IR source</span><span class="source-state">ACTIVE</span></div>
+          </div>
+
+          <div class="control-footer">
+            <div class="calibration"><span class="calibration-icon">✳</span><span>Calibration<br><strong>Within tolerance</strong></span><span class="calibration-check">✓</span></div>
+            <button class="reset-button" id="reset" type="button"><span aria-hidden="true">↺</span> RESET EXPERIMENT</button>
+          </div>
+        </aside>
+
+        <section class="instrument" aria-label="Bolometer simulation dashboard">
+          <div class="instrument-heading">
+            <div>
+              <p class="eyebrow">DETECTOR ARRAY <span class="heading-separator">/</span> CHANNEL 01</p>
+              <h2>Bolometer response</h2>
+            </div>
+            <button class="run-button" id="run-toggle" type="button" aria-label="Pause simulation"><span class="run-icon" aria-hidden="true">Ⅱ</span><span>PAUSE</span></button>
+          </div>
+
+          <div class="readouts">
+            <article class="readout-card primary-readout">
+              <div class="readout-top"><span>FILAMENT TEMP.</span><span class="readout-indicator"></span></div>
+              <div class="readout-value" id="temperature">428<span> K</span></div>
+              <div class="readout-foot"><span class="trend-up">↗ 2.4%</span><span>vs. ambient</span></div>
+            </article>
+            <article class="readout-card">
+              <div class="readout-top"><span>RESISTANCE</span><span class="readout-symbol">R</span></div>
+              <div class="readout-value" id="resistance">18.64<span> Ω</span></div>
+              <div class="readout-foot"><span class="foot-dot cyan"></span><span id="material-label">Tungsten element</span></div>
+            </article>
+            <article class="readout-card">
+              <div class="readout-top"><span>THERMAL SIGNAL</span><span class="readout-symbol">Δ</span></div>
+              <div class="readout-value" id="signal">2.84<span> mV</span></div>
+              <div class="readout-foot"><span class="foot-dot"></span><span>Live measurement</span></div>
+            </article>
+          </div>
+
+          <section class="chart-panel" aria-labelledby="chart-title">
+            <div class="chart-heading">
+              <div><p class="eyebrow">LIVE ACQUISITION</p><h3 id="chart-title">Thermal response <span>·</span> 60 sec</h3></div>
+              <div class="chart-legend"><span></span> DETECTOR OUTPUT</div>
+            </div>
+            <div class="chart-wrap">
+              <div class="chart-y-labels" aria-hidden="true"><span>8.0</span><span>6.0</span><span>4.0</span><span>2.0</span><span>0</span></div>
+              <canvas id="response-chart" role="img" aria-label="Live simulated thermal response chart"></canvas>
+            </div>
+            <div class="chart-x-labels" aria-hidden="true"><span>−60 s</span><span>−45 s</span><span>−30 s</span><span>−15 s</span><span>NOW</span></div>
+          </section>
+
+          <div class="lower-grid">
+            <section class="chamber-panel">
+              <div class="small-panel-heading"><div><p class="eyebrow">SENSOR CHAMBER</p><h3>Detector schematic</h3></div><span class="live-tag"><span></span> LIVE</span></div>
+              <div class="chamber-visual">
+                <div class="chamber-grid"></div>
+                <div class="chamber-ring ring-outer"></div><div class="chamber-ring ring-inner"></div>
+                <div class="filament"><i></i><i></i><i></i><i></i><i></i></div>
+                <div class="chamber-terminal terminal-left"></div><div class="chamber-terminal terminal-right"></div>
+                <span class="schematic-label label-top">W / 0.02 mm</span><span class="schematic-label label-bottom">VACUUM CELL · 1.2 × 10⁻³ Pa</span>
+                <span class="beam beam-one"></span><span class="beam beam-two"></span><span class="beam beam-three"></span>
+              </div>
+            </section>
+            <section class="telemetry-panel">
+              <div class="small-panel-heading"><div><p class="eyebrow">SYSTEM TELEMETRY</p><h3>Acquisition status</h3></div></div>
+              <div class="telemetry-list">
+                <div><span>Sample rate</span><strong>120 <small>Hz</small></strong></div>
+                <div><span>Signal-to-noise</span><strong>48.6 <small>dB</small></strong></div>
+                <div><span>Response time</span><strong>0.82 <small>s</small></strong></div>
+                <div><span>Ambient temp.</span><strong>293.2 <small>K</small></strong></div>
+              </div>
+            </section>
+          </div>
+          <footer class="instrument-footer"><span><span class="footer-dot"></span> SIMULATION MODE <span class="footer-divider">/</span> NOT A CALIBRATED INSTRUMENT</span><span>FILAMENT LAB <span class="footer-divider">·</span> BUILD 0.1.0</span></footer>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>
