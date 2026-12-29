@@ -189,9 +189,10 @@
           </div>
           <p class="victory-unlock" id="victory-unlock-status">LEVEL 02 UNLOCKED · PROGRESS SAVED</p>
           <p class="score-record-status" id="victory-record-status" role="status"></p>
-          <div class="victory-actions">
+          <div class="victory-actions" id="victory-actions">
             <button class="victory-replay" id="victory-replay" type="button"><span id="victory-replay-label">REPLAY LEVEL 1</span><span aria-hidden="true">↻</span></button>
             <button class="victory-continue" id="victory-continue" type="button"><span id="victory-continue-label">CONTINUE TO LEVEL 2</span><span aria-hidden="true">→</span></button>
+            <button class="credits-button" id="victory-credits" type="button" hidden>VIEW CREDITS</button>
           </div>
         </div>
       </section>
@@ -217,6 +218,20 @@
             <button class="defeat-menu" id="defeat-menu" type="button">RETURN TO MENU</button>
             <button class="defeat-retry" id="defeat-retry" type="button"><span id="defeat-retry-label">RETRY LEVEL 2</span><span aria-hidden="true">↻</span></button>
           </div>
+        </div>
+      </section>
+      <section class="credits-screen" id="credits-screen" role="dialog" aria-modal="true" aria-labelledby="credits-title" hidden>
+        <div class="credits-panel">
+          <p class="credits-kicker">CAMPAIGN ARCHIVE · FINAL TRANSMISSION</p>
+          <h2 id="credits-title">The signal <span>lives on.</span></h2>
+          <p class="credits-message">Thank you for carrying the scan through every chamber.</p>
+          <div class="credits-list">
+            <div><span>SIMULATION</span><strong>FILAMENT / THE BLACKBODY PROTOCOL</strong></div>
+            <div><span>BUILT WITH</span><strong>HTML · CSS · JAVASCRIPT · CANVAS 2D</strong></div>
+            <div><span>LAB AUDIO</span><strong>SYNTHESIZED IN THE BROWSER</strong></div>
+          </div>
+          <p class="credits-thanks">KEEP LOOKING CLOSER.</p>
+          <button class="credits-return" id="credits-return" type="button">RETURN TO FINAL REPORT</button>
         </div>
       </section>
 

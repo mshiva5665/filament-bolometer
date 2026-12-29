@@ -214,6 +214,8 @@ const elements = {
   missionComplete: document.querySelector("#mission-complete"),
   missionReward: document.querySelector("#mission-reward"),
   defeatScreen: document.querySelector("#defeat-screen"),
+  creditsScreen: document.querySelector("#credits-screen"),
+  creditsReturn: document.querySelector("#credits-return"),
   defeatScore: document.querySelector("#defeat-score"),
   defeatSources: document.querySelector("#defeat-sources"),
   defeatTime: document.querySelector("#defeat-time"),
@@ -251,7 +253,9 @@ const elements = {
   victoryRecordStatus: document.querySelector("#victory-record-status"),
   defeatRecordStatus: document.querySelector("#defeat-record-status"),
   victoryReplay: document.querySelector("#victory-replay"),
+  victoryCredits: document.querySelector("#victory-credits"),
   victoryContinue: document.querySelector("#victory-continue"),
+  victoryActions: document.querySelector("#victory-actions"),
   victoryReplayLabel: document.querySelector("#victory-replay-label"),
   victoryContinueLabel: document.querySelector("#victory-continue-label"),
   level2Card: document.querySelector("#level-002-card"),
@@ -364,6 +368,7 @@ let bestScores = {};
 let scoreStorageAvailable = true;
 let currentRunSetNewBest = false;
 let completionBonus = 0;
+let laboratoryAnimationFrame = null;
 let victoryReplayLevelId = "001";
 let victoryContinueLevelId = "002";
 let anodeTemperatures = [];
@@ -1050,6 +1055,10 @@ function showCampaignVictory(nextLevelId = null) {
     : `All ${sourceCount} heat signatures identified. Level ${Number(nextLevelId)} is now unlocked.`;
   elements.victoryReplayLabel.textContent = `REPLAY LEVEL ${Number(sessionLevelId)}`;
   elements.victoryContinueLabel.textContent = campaignComplete ? "RETURN TO MENU" : `CONTINUE TO LEVEL ${nextLevelNumber}`;
+  elements.victoryCredits.hidden = !campaignComplete;
+  elements.victoryActions.classList.toggle("is-campaign-complete", campaignComplete);
+  elements.creditsScreen.hidden = true;
+  elements.victoryScreen.removeAttribute("aria-hidden");
   if (campaignComplete) elements.victoryUnlockStatus.textContent = "ALL OPERATIONS COMPLETE · DATA ARCHIVE SECURED";
   updateVictorySummary();
   elements.victoryScreen.hidden = false;
@@ -1280,11 +1289,14 @@ function startLevel(levelId) {
   updateGameHud();
   drawChart();
   drawLaboratory();
-  window.requestAnimationFrame(animateLaboratory);
+  requestLaboratoryAnimation();
 }
 
 function returnToMainMenu() {
   setRunning(false);
+  stopLaboratoryAnimation();
+  elements.creditsScreen.hidden = true;
+  elements.victoryScreen.removeAttribute("aria-hidden");
   elements.appShell.classList.remove("is-screen-entering", "is-level-transition");
   elements.menuScreen.classList.remove("is-screen-entering");
   elements.appShell.hidden = true;
@@ -2574,7 +2586,7 @@ function drawLaboratory(timestamp = 0) {
   const angleDifference = Math.atan2(Math.sin(targetAngle - sensorAngle), Math.cos(targetAngle - sensorAngle));
   sensorAngle += angleDifference * (reducedMotion.matches ? 1 : 0.14);
 
-  const pixelRatio = window.devicePixelRatio || 1;
+  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
   const width = Math.round(bounds.width * pixelRatio);
   const height = Math.round(bounds.height * pixelRatio);
   if (elements.labCanvas.width !== width || elements.labCanvas.height !== height) {
@@ -2927,9 +2939,21 @@ function drawLaboratory(timestamp = 0) {
 }
 
 function animateLaboratory(timestamp) {
+  laboratoryAnimationFrame = null;
   if (elements.appShell.hidden) return;
   drawLaboratory(timestamp);
-  if (!reducedMotion.matches) window.requestAnimationFrame(animateLaboratory);
+  requestLaboratoryAnimation();
+}
+
+function requestLaboratoryAnimation() {
+  if (elements.appShell.hidden || reducedMotion.matches || laboratoryAnimationFrame !== null) return;
+  laboratoryAnimationFrame = window.requestAnimationFrame(animateLaboratory);
+}
+
+function stopLaboratoryAnimation() {
+  if (laboratoryAnimationFrame === null) return;
+  window.cancelAnimationFrame(laboratoryAnimationFrame);
+  laboratoryAnimationFrame = null;
 }
 
 function readSettings() {
@@ -2963,7 +2987,7 @@ function drawChart() {
   const bounds = elements.chart.getBoundingClientRect();
   if (!bounds.width || !bounds.height) return;
 
-  const pixelRatio = window.devicePixelRatio || 1;
+  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
   const width = Math.round(bounds.width * pixelRatio);
   const height = Math.round(bounds.height * pixelRatio);
   if (elements.chart.width !== width || elements.chart.height !== height) {
@@ -3071,6 +3095,21 @@ elements.victoryContinue.addEventListener("click", () => {
   if (victoryContinueLevelId) startLevel(victoryContinueLevelId);
   else returnToMainMenu();
 });
+elements.victoryCredits.addEventListener("click", () => {
+  elements.victoryScreen.setAttribute("aria-hidden", "true");
+  elements.creditsScreen.hidden = false;
+  elements.creditsReturn.focus({ preventScroll: true });
+});
+elements.creditsReturn.addEventListener("click", () => {
+  elements.creditsScreen.hidden = true;
+  elements.victoryScreen.removeAttribute("aria-hidden");
+  elements.victoryCredits.focus({ preventScroll: true });
+});
+elements.creditsScreen.addEventListener("keydown", (event) => {
+  if (event.key !== "Tab") return;
+  event.preventDefault();
+  elements.creditsReturn.focus();
+});
 elements.victoryScreen.addEventListener("keydown", (event) => {
   if (event.key !== "Tab") return;
   if (event.shiftKey && document.activeElement === elements.victoryReplay) {
@@ -3120,6 +3159,12 @@ document.querySelector("#back-from-instructions").addEventListener("click", () =
 });
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
+  if (!elements.creditsScreen.hidden) {
+    elements.creditsScreen.hidden = true;
+    elements.victoryScreen.removeAttribute("aria-hidden");
+    elements.victoryCredits.focus({ preventScroll: true });
+    return;
+  }
   if (!elements.appShell.hidden) returnToMainMenu();
   else if (elements.menuHome.hidden) {
     showMenuView("home");
@@ -3130,6 +3175,7 @@ window.addEventListener("resize", () => {
   drawChart();
   drawLaboratory();
 });
+reducedMotion.addEventListener("change", requestLaboratoryAnimation);
 
 showMenuView("home");
 updateLevelUnlockState();
