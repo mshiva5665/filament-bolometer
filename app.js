@@ -18,6 +18,7 @@ const levels = {
     chamberDetail: "ONE LANE · 3 SOURCES · 2 SHUTTERS",
     canvasDescription: "Glowing tungsten filament and three hidden heat sources behind timed shutters in a glass vacuum chamber",
     controlsDescription: "Interactive bolometer sensor. Move the mouse or use WASD and arrow keys to aim along the single lane. Press Space to toggle the scanning beam.",
+    sensorHint: "MOUSE / WASD · FOLLOW THE LANE",
     rhythmDescription: "Wide beginner scanning pulse timing window",
     drive: 48,
     irradiance: 28,
@@ -40,22 +41,24 @@ const levels = {
   "002": {
     name: "Thermal Drift",
     experimentTag: "EXPERIMENT 002 · DUAL ARRAY",
-    experimentIntro: "A split thermal chamber. Find four hidden sources across the upper and lower lanes, then hold each signal for three accurate beats.",
+    experimentIntro: "Track four hidden sources across two independent lanes. Switch up or down with the arrows and match the faster alternating A/B beat pattern; each source takes three accurate locks.",
     arrayLabel: "DUAL DETECTOR ARRAY / CHANNELS 01–02",
     chamberLabel: "LEVEL 02 / DUAL-LANE ARRAY",
     chamberTitle: "Thermal drift",
-    chamberDetail: "2 LANES · 4 SOURCES · 3-BEAT LOCK",
+    chamberDetail: "2 LANES · 4 SOURCES · A/B PULSE",
     canvasDescription: "Blue-violet dual-lane thermal chamber with four hidden heat sources and a scanning bolometer",
-    controlsDescription: "Interactive dual-lane bolometer sensor. Move the mouse or use WASD and arrow keys to aim between the upper and lower scan lanes. Press Space to toggle the scanning beam.",
-    rhythmDescription: "Three-beat dual-lane scanning pulse timing window",
+    controlsDescription: "Interactive dual-lane bolometer sensor. Use Up and Down to switch between lanes, Left and Right to aim along a lane, or move the mouse to aim. Match the alternating lane rhythm and press Space to toggle the scanning beam.",
+    sensorHint: "MOUSE · ↑↓ LANE · ←→ AIM",
+    rhythmDescription: "Fast alternating lane A and B scanning pulse pattern",
     drive: 72,
     irradiance: 56,
     material: "platinum",
-    beatDuration: 1400,
-    hitWindow: 0.12,
+    beatDuration: 1050,
+    hitWindow: 0.16,
     lockBeats: 3,
     laneTolerance: 12,
     laneYs: [68, 148],
+    lanePattern: [0, 1, 0, 1],
     accuracy: { perfect: 8, great: 18, good: 34 },
     sources: [
       { x: 410, y: 68, gateId: null },
@@ -74,6 +77,7 @@ const levels = {
     chamberDetail: "ADVANCED THERMAL CALIBRATION",
     canvasDescription: "Glowing bolometer filament inside a vacuum laboratory chamber",
     controlsDescription: "Interactive bolometer sensor. Move the mouse or use WASD and arrow keys to aim. Press Space to toggle the scanning beam.",
+    sensorHint: "MOUSE / WASD · FREE AIM",
     rhythmDescription: "Advanced scanning pulse timing window",
     drive: 91,
     irradiance: 83,
@@ -97,6 +101,7 @@ const elements = {
   menuLevels: document.querySelector("#menu-levels"),
   menuInstructions: document.querySelector("#menu-instructions"),
   sensorControls: document.querySelector("#sensor-controls"),
+  sensorInstructions: document.querySelector("#sensor-instructions"),
   aimReticle: document.querySelector("#aim-reticle"),
   aimReadout: document.querySelector("#aim-readout"),
   scanToggle: document.querySelector("#scan-toggle"),
@@ -203,6 +208,7 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let running = false;
 let displayedSignal = 2.84;
 const sensorAim = { x: 425, y: 107 };
+let activeLaneIndex = 0;
 let sensorAngle = 0;
 let scanEnabled = true;
 let sessionLevelId = "001";
@@ -235,9 +241,9 @@ function showMenuView(view) {
 
 function updateLevelUnlockState() {
   elements.level2Card.disabled = !level2Unlocked;
-  elements.level2Meta.textContent = level2Unlocked ? "SPECTRAL ANALYSIS" : "LOCKED";
+  elements.level2Meta.textContent = level2Unlocked ? "DUAL SCANNING" : "LOCKED";
   elements.level2Description.textContent = level2Unlocked
-    ? "Four hidden sources across two scan lanes."
+    ? "Four sources. Switch lanes to match the A/B beat."
     : "Complete Filament Basics to unlock.";
   elements.level2Card.setAttribute("aria-label", level2Unlocked
     ? "Level 2, Thermal Drift, unlocked"
@@ -257,6 +263,38 @@ function unlockLevel2() {
   }
 }
 
+function getPatternLaneIndex(beatIndex, rhythm = levels[sessionLevelId]) {
+  if (!rhythm.lanePattern) return null;
+  return rhythm.lanePattern[(beatIndex - 1) % rhythm.lanePattern.length];
+}
+
+function getScheduledLaneIndex(rhythm = levels[sessionLevelId]) {
+  if (!rhythm.lanePattern) return null;
+  const phase = (rhythmElapsed % rhythm.beatDuration) / rhythm.beatDuration;
+  const currentBeatIndex = Math.floor(rhythmElapsed / rhythm.beatDuration);
+  const scheduledBeatIndex = phase <= rhythm.hitWindow
+    ? Math.max(1, currentBeatIndex)
+    : currentBeatIndex + 1;
+  return getPatternLaneIndex(scheduledBeatIndex, rhythm);
+}
+
+function getSourceDistance(source, rhythm) {
+  if (rhythm.laneYs && source.y !== rhythm.laneYs[activeLaneIndex]) return Infinity;
+  const deltaX = Math.abs(sensorAim.x - source.x);
+  const deltaY = Math.abs(sensorAim.y - source.y);
+  return rhythm.laneTolerance
+    ? deltaY > rhythm.laneTolerance ? Infinity : deltaX
+    : Math.hypot(deltaX, deltaY);
+}
+
+function resetLaneLockProgress(rhythm, laneIndex = null) {
+  heatSources.forEach((source) => {
+    if (!source.detected && (laneIndex === null || !rhythm.laneYs || source.y === rhythm.laneYs[laneIndex])) {
+      source.lockHits = 0;
+    }
+  });
+}
+
 function updateGameHud() {
   const minutes = String(Math.floor(elapsedSeconds / 60)).padStart(2, "0");
   const seconds = String(Math.floor(elapsedSeconds % 60)).padStart(2, "0");
@@ -267,12 +305,7 @@ function updateGameHud() {
   const focusedSource = heatSources
     .filter((source) => !source.detected)
     .map((source) => {
-      const deltaX = Math.abs(sensorAim.x - source.x);
-      const deltaY = Math.abs(sensorAim.y - source.y);
-      const distance = rhythm.laneTolerance
-        ? deltaY > rhythm.laneTolerance ? Infinity : deltaX
-        : Math.hypot(deltaX, deltaY);
-      return { source, distance };
+      return { source, distance: getSourceDistance(source, rhythm) };
     })
     .sort((first, second) => first.distance - second.distance)[0];
   const lockHits = focusedSource && focusedSource.distance <= 70 ? focusedSource.source.lockHits : 0;
@@ -301,7 +334,10 @@ function updateGameHud() {
   elements.hudScanStatus.textContent = scanEnabled ? "ACTIVE" : "STANDBY";
   elements.hudScanDetail.textContent = scanEnabled ? "SWEEPING" : "SCAN PAUSED";
   elements.hudScanCell.classList.toggle("is-active", scanEnabled);
-  elements.targetProgressLabel.textContent = lockHits ? "DETECTION LOCK" : "ACQUIRE SIGNAL";
+  const laneLabel = rhythm.laneYs ? String.fromCharCode(65 + activeLaneIndex) : null;
+  elements.targetProgressLabel.textContent = rhythm.lanePattern
+    ? `LANE ${laneLabel} LOCK`
+    : lockHits ? "DETECTION LOCK" : "ACQUIRE SIGNAL";
   elements.targetProgressCount.textContent = `${lockHits} / ${requiredHits}`;
   elements.targetProgressMeter.setAttribute("aria-valuemax", String(requiredHits));
   elements.targetProgressMeter.setAttribute("aria-valuenow", String(lockHits));
@@ -309,7 +345,9 @@ function updateGameHud() {
   elements.missionProgressDetail.textContent = gates.length
     ? `SHUTTERS ${clearedGates}/${gates.length} CLEARED · ${openGates} OPEN`
     : rhythm.laneYs
-      ? `DUAL LANES · ${heatSources.length} SOURCES`
+      ? rhythm.lanePattern
+        ? `A/B PATTERN · ${heatSources.length} SOURCES`
+        : `DUAL LANES · ${heatSources.length} SOURCES`
       : "NO SHUTTERS IN THIS RUN";
 }
 
@@ -350,12 +388,16 @@ function updateRhythmReadout() {
   const rhythm = levels[sessionLevelId];
   const phase = (rhythmElapsed % rhythm.beatDuration) / rhythm.beatDuration;
   const inWindow = phase <= rhythm.hitWindow || phase >= 1 - rhythm.hitWindow;
+  const scheduledLane = getScheduledLaneIndex(rhythm);
   elements.rhythmMarker.style.left = `${phase * 100}%`;
   elements.rhythmReadout.style.setProperty("--hit-window-width", `${rhythm.hitWindow * 100}%`);
+  elements.rhythmReadout.classList.toggle("is-dual-lane", Boolean(rhythm.lanePattern));
   elements.rhythmReadout.classList.toggle("is-window", inWindow && scanEnabled && running);
   elements.rhythmStatus.textContent = !scanEnabled
     ? "PAUSED"
-    : inWindow && running ? "HIT WINDOW" : "SYNC";
+    : rhythm.lanePattern
+      ? `LANE ${String.fromCharCode(65 + scheduledLane)} ${inWindow && running ? "HIT" : "NEXT"}`
+      : inWindow && running ? "HIT WINDOW" : "SYNC";
 }
 
 function setAccuracyFeedback(rating, detail) {
@@ -377,33 +419,31 @@ function distanceToSegment(point, end) {
   return Math.hypot(point.x - closestX, point.y - closestY);
 }
 
-function processRhythmPulse(timestamp) {
+function processRhythmPulse(timestamp, beatIndex = Math.floor(rhythmElapsed / levels[sessionLevelId].beatDuration)) {
   if (!scanEnabled || sensorEnergy <= 0) {
-    heatSources.forEach((source) => {
-      if (!source.detected) source.lockHits = 0;
-    });
+    resetLaneLockProgress(levels[sessionLevelId]);
     setAccuracyFeedback("SCAN OFF", "SCAN OFF · HOLD");
     lastAccuracyEvent = { x: sensorAim.x, y: sensorAim.y, label: "SCAN OFF", at: timestamp };
     return;
   }
 
   const rhythm = levels[sessionLevelId];
+  const expectedLane = getPatternLaneIndex(beatIndex, rhythm);
+  if (expectedLane !== null && activeLaneIndex !== expectedLane) {
+    const laneLabel = String.fromCharCode(65 + expectedLane);
+    setAccuracyFeedback("SWITCH", `PATTERN · SWITCH TO LANE ${laneLabel}`);
+    lastAccuracyEvent = { x: sensorAim.x, y: sensorAim.y, label: `LANE ${laneLabel}`, at: timestamp };
+    drawLaboratory(timestamp);
+    return;
+  }
+
   const target = heatSources
     .filter((source) => !source.detected)
-    .map((source) => {
-      const deltaX = Math.abs(sensorAim.x - source.x);
-      const deltaY = Math.abs(sensorAim.y - source.y);
-      const distance = rhythm.laneTolerance
-        ? deltaY > rhythm.laneTolerance ? Infinity : deltaX
-        : Math.hypot(deltaX, deltaY);
-      return { source, distance };
-    })
+    .map((source) => ({ source, distance: getSourceDistance(source, rhythm) }))
     .sort((first, second) => first.distance - second.distance)[0];
 
   if (!target || target.distance > 70 || distanceToSegment(target.source, getBeamTarget(timestamp)) > 48) {
-    heatSources.forEach((source) => {
-      if (!source.detected) source.lockHits = 0;
-    });
+    resetLaneLockProgress(rhythm, rhythm.laneYs ? activeLaneIndex : null);
     setAccuracyFeedback("MISS", "MISS · AIM FOR SIGNAL");
     lastAccuracyEvent = { x: sensorAim.x, y: sensorAim.y, label: "MISS", at: timestamp };
     drawLaboratory(timestamp);
@@ -415,9 +455,7 @@ function processRhythmPulse(timestamp) {
     : target.distance <= accuracy.great ? "GREAT"
       : target.distance <= accuracy.good ? "GOOD" : "MISS";
   if (rating === "MISS") {
-    heatSources.forEach((source) => {
-      if (!source.detected) source.lockHits = 0;
-    });
+    resetLaneLockProgress(rhythm, rhythm.laneYs ? activeLaneIndex : null);
     setAccuracyFeedback(rating, "MISS · CENTER AIM");
     lastAccuracyEvent = { x: target.source.x, y: target.source.y, label: rating, at: timestamp };
     drawLaboratory(timestamp);
@@ -425,7 +463,6 @@ function processRhythmPulse(timestamp) {
   }
 
   const gate = getGateForSource(target.source);
-  const beatIndex = Math.floor(rhythmElapsed / rhythm.beatDuration);
   if (gate && !isGateOpen(gate, beatIndex)) {
     setAccuracyFeedback("BLOCKED", "SHUTTER CLOSED · WAIT FOR GREEN");
     lastAccuracyEvent = { x: gate.x, y: target.source.y, label: "BLOCKED", at: timestamp };
@@ -434,7 +471,11 @@ function processRhythmPulse(timestamp) {
   }
 
   heatSources.forEach((source) => {
-    if (source !== target.source && !source.detected) source.lockHits = 0;
+    if (source !== target.source
+      && !source.detected
+      && (!rhythm.laneYs || source.y === rhythm.laneYs[activeLaneIndex])) {
+      source.lockHits = 0;
+    }
   });
   target.source.lockHits += 1;
   target.source.accuracyBonus += rating === "PERFECT" ? 50 : rating === "GREAT" ? 25 : 10;
@@ -518,7 +559,7 @@ function updateGameState() {
   const beatIndex = Math.floor(rhythmElapsed / levels[sessionLevelId].beatDuration);
   if (beatIndex > lastBeatIndex) {
     lastBeatIndex = beatIndex;
-    processRhythmPulse(now);
+    processRhythmPulse(now, beatIndex);
   }
   updateRhythmReadout();
 
@@ -548,6 +589,7 @@ function startLevel(levelId) {
   elements.experimentDescription.textContent = level.experimentIntro;
   elements.instrumentArrayLabel.textContent = level.arrayLabel;
   sessionLevelId = levelId;
+  activeLaneIndex = 0;
   heatSources = createHeatSources(levelId);
   elapsedSeconds = 0;
   rhythmElapsed = level.beatDuration / 2;
@@ -562,6 +604,8 @@ function startLevel(levelId) {
   elements.labCaptionDetail.textContent = level.chamberDetail;
   elements.labCanvas.setAttribute("aria-label", level.canvasDescription);
   elements.sensorControls.setAttribute("aria-label", level.controlsDescription);
+  elements.sensorControls.classList.toggle("is-dual-lane", Boolean(level.laneYs));
+  elements.sensorInstructions.textContent = level.sensorHint;
   elements.rhythmTrack.setAttribute("aria-label", level.rhythmDescription);
   sensorAngle = 0;
   (level.gates || []).forEach((gate) => {
@@ -621,7 +665,27 @@ function aimSensorAtPointer(event) {
   if (!bounds.width || !bounds.height) return;
   sensorAim.x = Math.max(0, Math.min(900, (event.clientX - bounds.left) / bounds.width * 900));
   sensorAim.y = Math.max(0, Math.min(230, (event.clientY - bounds.top) / bounds.height * 230));
+  const laneYs = levels[sessionLevelId].laneYs;
+  if (laneYs) {
+    activeLaneIndex = laneYs.reduce((closest, laneY, index) => (
+      Math.abs(laneY - sensorAim.y) < Math.abs(laneYs[closest] - sensorAim.y) ? index : closest
+    ), 0);
+  }
   updateAimReadout();
+  updateGameHud();
+  drawLaboratory(performance.now());
+}
+
+function switchScanLane(laneIndex) {
+  const laneYs = levels[sessionLevelId].laneYs;
+  if (!laneYs || laneIndex < 0 || laneIndex >= laneYs.length) return;
+
+  activeLaneIndex = laneIndex;
+  sensorAim.y = laneYs[laneIndex];
+  const laneLabel = String.fromCharCode(65 + laneIndex);
+  elements.gameAnnouncement.textContent = `Lane ${laneLabel} selected. Match the alternating lane pulse.`;
+  updateAimReadout();
+  updateGameHud();
   drawLaboratory(performance.now());
 }
 
@@ -632,6 +696,12 @@ function handleSensorKeydown(event) {
   if (event.code === "Space") {
     event.preventDefault();
     setScanEnabled(!scanEnabled);
+    return;
+  }
+
+  if (levels[sessionLevelId].laneYs && ["arrowup", "w", "arrowdown", "s"].includes(key)) {
+    event.preventDefault();
+    switchScanLane(["arrowup", "w"].includes(key) ? 0 : 1);
     return;
   }
 
@@ -861,14 +931,18 @@ function drawRhythmEffects(timestamp) {
   const phase = (rhythmElapsed % beatDuration) / beatDuration;
   labContext.save();
   if (rhythm.laneYs) {
+    const scheduledLane = getScheduledLaneIndex(rhythm);
     rhythm.laneYs.forEach((laneY, index) => {
-      const lanePhase = (phase + index * 0.42) % 1;
+      const isScheduledLane = index === scheduledLane;
+      const lanePhase = isScheduledLane ? phase : (phase + 0.42) % 1;
       labContext.beginPath();
-      labContext.arc(506, laneY, 5 + lanePhase * 18, 0, Math.PI * 2);
-      labContext.strokeStyle = `rgba(148, 172, 255, ${0.42 * (1 - lanePhase)})`;
-      labContext.lineWidth = 1.2;
-      labContext.shadowColor = "#9cadff";
-      labContext.shadowBlur = 9;
+      labContext.arc(506, laneY, 5 + lanePhase * (isScheduledLane ? 21 : 14), 0, Math.PI * 2);
+      labContext.strokeStyle = isScheduledLane
+        ? `rgba(198, 204, 255, ${0.62 * (1 - lanePhase)})`
+        : `rgba(148, 172, 255, ${0.2 * (1 - lanePhase)})`;
+      labContext.lineWidth = isScheduledLane ? 1.7 : 1;
+      labContext.shadowColor = isScheduledLane ? "#bec5ff" : "#778aff";
+      labContext.shadowBlur = isScheduledLane ? 12 : 5;
       labContext.stroke();
     });
   } else {
@@ -885,11 +959,14 @@ function drawRhythmEffects(timestamp) {
   if (lastAccuracyEvent) {
     const age = Math.max(0, timestamp - lastAccuracyEvent.at);
     if (age < 800) {
+      const dualLaneMode = Boolean(rhythm.laneYs);
       labContext.globalAlpha = 1 - age / 800;
-      labContext.fillStyle = lastAccuracyEvent.label.startsWith("+") ? "#dcffae" : "#c2fff0";
+      labContext.fillStyle = lastAccuracyEvent.label.startsWith("+")
+        ? dualLaneMode ? "#e5eaff" : "#dcffae"
+        : dualLaneMode ? "#c5ceff" : "#c2fff0";
       labContext.font = "bold 10px monospace";
       labContext.textAlign = "center";
-      labContext.shadowColor = "#65f5ce";
+      labContext.shadowColor = dualLaneMode ? "#9caaff" : "#65f5ce";
       labContext.shadowBlur = 9;
       labContext.fillText(lastAccuracyEvent.label, lastAccuracyEvent.x, lastAccuracyEvent.y - 17 - age / 800 * 13);
     }
@@ -918,17 +995,18 @@ function drawDualLaneChambers(driveFraction, timestamp) {
   });
 
   lanes.forEach((laneY, index) => {
+    const isSelectedLane = index === activeLaneIndex;
     const channelPulse = 0.5 + (Math.sin(timestamp / 520 + index * 1.2) + 1) * 0.2;
     const channelGlow = labContext.createRadialGradient(506, laneY, 2, 506, laneY, 174);
-    channelGlow.addColorStop(0, `rgba(116, 145, 255, ${0.08 + driveFraction * 0.1 + channelPulse * 0.04})`);
+    channelGlow.addColorStop(0, `rgba(116, 145, 255, ${0.08 + driveFraction * 0.1 + channelPulse * 0.04 + (isSelectedLane ? 0.07 : 0)})`);
     channelGlow.addColorStop(0.62, `rgba(82, 104, 226, ${0.025 + channelPulse * 0.025})`);
     channelGlow.addColorStop(1, "rgba(81, 110, 232, 0)");
     labContext.fillStyle = channelGlow;
     labContext.fillRect(330, laneY - 42, 352, 84);
 
     labContext.save();
-    labContext.shadowColor = "rgba(128, 159, 255, 0.52)";
-    labContext.shadowBlur = 15;
+    labContext.shadowColor = isSelectedLane ? "rgba(160, 177, 255, 0.78)" : "rgba(128, 159, 255, 0.42)";
+    labContext.shadowBlur = isSelectedLane ? 22 : 12;
     roundedRect(labContext, 348, laneY - 29, 316, 58, 23);
     const chamberGlass = labContext.createLinearGradient(352, laneY - 27, 660, laneY + 27);
     chamberGlass.addColorStop(0, "rgba(185, 201, 255, 0.19)");
@@ -939,29 +1017,29 @@ function drawDualLaneChambers(driveFraction, timestamp) {
     labContext.fillStyle = chamberGlass;
     labContext.fill();
     labContext.shadowBlur = 0;
-    labContext.strokeStyle = `rgba(174, 193, 255, ${0.46 + channelPulse * 0.18})`;
-    labContext.lineWidth = 1.3;
+    labContext.strokeStyle = `rgba(174, 193, 255, ${isSelectedLane ? 0.7 + channelPulse * 0.18 : 0.38 + channelPulse * 0.12})`;
+    labContext.lineWidth = isSelectedLane ? 1.8 : 1;
     labContext.stroke();
 
     roundedRect(labContext, 361, laneY - 21, 290, 42, 17);
     labContext.fillStyle = "rgba(6, 11, 27, 0.62)";
     labContext.fill();
-    labContext.strokeStyle = "rgba(148, 169, 251, 0.28)";
+    labContext.strokeStyle = isSelectedLane ? "rgba(171, 184, 255, 0.46)" : "rgba(148, 169, 251, 0.2)";
     labContext.lineWidth = 1;
     labContext.stroke();
 
     labContext.setLineDash([3, 7]);
-    labContext.strokeStyle = `rgba(159, 178, 255, ${0.2 + channelPulse * 0.12})`;
+    labContext.strokeStyle = `rgba(159, 178, 255, ${isSelectedLane ? 0.4 + channelPulse * 0.12 : 0.16 + channelPulse * 0.08})`;
     labContext.beginPath();
     labContext.moveTo(377, laneY);
     labContext.lineTo(635, laneY);
     labContext.stroke();
     labContext.setLineDash([]);
 
-    labContext.fillStyle = "rgba(214, 222, 255, 0.66)";
+    labContext.fillStyle = isSelectedLane ? "rgba(223, 230, 255, 0.94)" : "rgba(190, 202, 255, 0.58)";
     labContext.font = "6px monospace";
     labContext.textAlign = "left";
-    labContext.fillText(`THERMAL ARRAY 0${index + 1}`, 379, laneY - 10);
+    labContext.fillText(isSelectedLane ? `ARRAY 0${index + 1} · ACTIVE` : `ARRAY 0${index + 1} · STANDBY`, 379, laneY - 10);
     [355, 657].forEach((x) => {
       labContext.fillStyle = "#a7b8ff";
       labContext.fillRect(x, laneY - 9, 4, 18);
@@ -1044,10 +1122,11 @@ function drawLaboratory(timestamp = 0) {
   if (dualLaneMode) {
     drawDualLaneChambers(driveFraction, timestamp);
     levels[sessionLevelId].laneYs.forEach((laneY, index) => {
-      labContext.fillStyle = "rgba(194, 204, 255, 0.68)";
+      const isSelectedLane = index === activeLaneIndex;
+      labContext.fillStyle = isSelectedLane ? "rgba(216, 223, 255, 0.92)" : "rgba(161, 176, 244, 0.5)";
       labContext.font = "7px monospace";
       labContext.textAlign = "left";
-      labContext.fillText(`LANE 0${index + 1}`, 689, laneY + 3);
+      labContext.fillText(`${isSelectedLane ? "ACTIVE" : "STANDBY"} · ${String.fromCharCode(65 + index)}`, 689, laneY + 3);
     });
   } else {
     labContext.save();

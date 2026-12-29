@@ -93,7 +93,7 @@
           <div class="instruction-grid">
             <article><span>01</span><h3>Choose a run</h3><p>Select a level or start with Filament Basics to load a beginner detector preset.</p></article>
             <article><span>02</span><h3>Tune the detector</h3><p>Adjust drive current and incident power to change temperature and resistance.</p></article>
-            <article><span>03</span><h3>Clear and collect</h3><p>Aim along a source lane and lock each signal on the beat. Filament Basics adds timed shutters; Thermal Drift challenges you across four sources in two lanes.</p></article>
+            <article><span>03</span><h3>Clear and collect</h3><p>Aim along a source lane and lock each signal on the beat. Filament Basics adds timed shutters; Thermal Drift alternates its pulse between two lanes and preserves lock progress when you switch.</p></article>
           </div>
           <button class="menu-back-button" id="back-from-instructions" type="button">← <span>BACK TO MAIN MENU</span></button>
         </section>
@@ -259,7 +259,7 @@
             <div class="pressure-tag"><span class="pressure-dot"></span> 1.2 × 10⁻³ Pa <span class="pressure-divider">/</span> HIGH VACUUM</div>
             <div class="aim-reticle" id="aim-reticle" aria-hidden="true"><span></span></div>
             <div class="sensor-help" id="sensor-help">
-              <span>MOUSE / WASD <i>·</i> FOLLOW THE LANE</span>
+              <span id="sensor-instructions">MOUSE / WASD · FOLLOW THE LANE</span>
               <span id="aim-readout">AZ +24° <i>·</i> EL +02°</span>
             </div>
             <div class="rhythm-readout">
