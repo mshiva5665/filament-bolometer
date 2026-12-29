@@ -22,7 +22,7 @@ Level 4, Tungsten Reactor, unlocks after EMP Overload and is the campaign finale
 ## Project files
 
 - `index.html` — animated main menu, level/instructions views, and instrument dashboard
-- `styles.css` — responsive menu, glowing controls, dark dashboard, and glass/metal environment
-- `app.js` — level presets, heat-source lock/rewards, ambient audio, HUD, and Canvas scenes
+- `styles.css` — responsive menu, motion-aware screen transitions, glowing controls, and glass/metal environment
+- `app.js` — level presets, heat-source rewards, synthesized audio, HUD, and Canvas particle/burst effects
 
 > **Note:** This is an educational simulation, not a calibrated scientific instrument.

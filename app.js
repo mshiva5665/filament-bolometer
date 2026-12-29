@@ -310,6 +310,13 @@ const labParticles = Array.from({ length: 34 }, () => ({
   radius: 0.5 + Math.random() * 1.4,
   phase: Math.random() * Math.PI * 2
 }));
+const beamParticles = Array.from({ length: 18 }, () => ({
+  phase: Math.random(),
+  speed: 0.28 + Math.random() * 0.48,
+  side: (Math.random() - 0.5) * 5,
+  size: 0.8 + Math.random() * 1.5
+}));
+let visualBursts = [];
 function createHeatSources(levelId) {
   const level = levels[levelId];
   return level.sources.map((source) => ({
@@ -385,9 +392,19 @@ try {
 }
 
 function showMenuView(view) {
-  elements.menuHome.hidden = view !== "home";
-  elements.menuLevels.hidden = view !== "levels";
-  elements.menuInstructions.hidden = view !== "instructions";
+  const views = {
+    home: elements.menuHome,
+    levels: elements.menuLevels,
+    instructions: elements.menuInstructions
+  };
+  Object.entries(views).forEach(([viewName, viewElement]) => {
+    viewElement.hidden = viewName !== view;
+    if (viewName !== view) viewElement.classList.remove("is-view-entering");
+  });
+  const activeView = views[view];
+  activeView.classList.remove("is-view-entering");
+  void activeView.offsetWidth;
+  activeView.classList.add("is-view-entering");
 }
 
 function updateLevelUnlockState() {
@@ -878,6 +895,7 @@ function processRhythmPulse(timestamp, beatIndex = Math.floor(rhythmElapsed / le
   if (lockHits >= requiredHits) {
     target.source.detected = true;
     target.source.detectedAt = timestamp;
+    spawnVisualBurst(target.source.x, target.source.y, timestamp, "detection");
     playDetectionSound();
     if (gate) gate.cleared = true;
     const gateReward = gate ? gate.reward : 0;
@@ -948,6 +966,7 @@ function completeLevel() {
   if (!heatSources.every((source) => source.detected)
     || !(levels[sessionLevelId].gates || []).every((gate) => gate.cleared)) return;
   levelCompleted = true;
+  spawnVisualBurst(506, 107, performance.now(), "victory");
   playVictorySound();
   completionBonus = sessionLevelId === "002" ? 500 : sessionLevelId === "004" ? 1000 : 0;
   score += completionBonus;
@@ -977,6 +996,7 @@ function completeLevel() {
 function failLevel(reason) {
   if (levelFailed || levelCompleted) return;
   levelFailed = true;
+  spawnVisualBurst(506, sessionLevelId === "004" ? 50 : sessionLevelId === "003" ? 58 : 107, performance.now(), "failure");
   playDefeatSound();
   const detectedCount = heatSources.filter((source) => source.detected).length;
   const minutes = String(Math.floor(elapsedSeconds / 60)).padStart(2, "0");
@@ -1050,6 +1070,7 @@ function updateEmpSystem(elapsed) {
     empPulseCountdown = level.empPulseInterval;
     empLockedSwitch = lastUsedSwitch;
     empLockRemaining = level.empLockDuration;
+    spawnVisualBurst(506, sessionLevelId === "004" ? 50 : 58, performance.now(), "emp");
   }
   updateEmpStatus();
 }
@@ -1084,8 +1105,12 @@ function startLevel(levelId) {
     || (levelId === "003" && !level3Unlocked)
     || (levelId === "004" && !level4Unlocked)) return;
 
+  const openingFromMenu = elements.appShell.hidden;
+  elements.appShell.classList.remove("is-screen-entering", "is-level-transition");
   elements.menuScreen.hidden = true;
   elements.appShell.hidden = false;
+  void elements.appShell.offsetWidth;
+  elements.appShell.classList.add(openingFromMenu ? "is-screen-entering" : "is-level-transition");
   elements.experimentNumber.textContent = level.experimentTag;
   elements.activeLevel.textContent = `LEVEL ${Number(levelId)} · ${level.name.toUpperCase()}`;
   elements.experimentTitle.textContent = level.name;
@@ -1133,6 +1158,7 @@ function startLevel(levelId) {
     gate.cleared = false;
   });
   lastAccuracyEvent = null;
+  visualBursts = [];
   elements.missionReward.textContent = (level.gates || []).length
     ? `DETECT ALL ${heatSources.length} SOURCES AND CLEAR EVERY SHUTTER`
     : `DETECT ALL ${heatSources.length} HEAT SOURCES`;
@@ -1160,8 +1186,12 @@ function startLevel(levelId) {
 
 function returnToMainMenu() {
   setRunning(false);
+  elements.appShell.classList.remove("is-screen-entering", "is-level-transition");
+  elements.menuScreen.classList.remove("is-screen-entering");
   elements.appShell.hidden = true;
   elements.menuScreen.hidden = false;
+  void elements.menuScreen.offsetWidth;
+  elements.menuScreen.classList.add("is-screen-entering");
   showMenuView("home");
   elements.playGame.focus();
 }
@@ -1517,6 +1547,144 @@ function roundedRect(context, x, y, width, height, radius) {
   context.lineTo(x, y + corner);
   context.quadraticCurveTo(x, y, x + corner, y);
   context.closePath();
+}
+
+function spawnVisualBurst(x, y, timestamp, kind = "detection") {
+  const palette = kind === "emp"
+    ? { rgb: "104, 201, 255", color: "#d8f4ff", glow: "#48baff" }
+    : kind === "failure"
+      ? { rgb: "255, 101, 71", color: "#ffe0be", glow: "#ff573f" }
+      : kind === "victory"
+        ? { rgb: "126, 255, 202", color: "#e0fff1", glow: "#58f0bd" }
+        : sessionLevelId === "001"
+          ? { rgb: "112, 255, 218", color: "#dcfff5", glow: "#57ffcf" }
+          : sessionLevelId === "002"
+            ? { rgb: "177, 190, 255", color: "#f1f3ff", glow: "#93a8ff" }
+            : sessionLevelId === "003"
+              ? { rgb: "119, 200, 255", color: "#e9f8ff", glow: "#4eabff" }
+              : { rgb: "255, 190, 92", color: "#fff1c8", glow: "#ffae45" };
+  const particleCount = kind === "detection" ? 28 : 42;
+  const particles = Array.from({ length: particleCount }, () => {
+    const angle = Math.random() * Math.PI * 2;
+    return {
+      angle,
+      speed: 36 + Math.random() * (kind === "emp" ? 150 : 116),
+      size: 0.8 + Math.random() * 1.8,
+      color: Math.random() > 0.55 ? palette.color : palette.glow
+    };
+  });
+  visualBursts.push({
+    x,
+    y,
+    startedAt: timestamp,
+    duration: kind === "emp" ? 720 : kind === "failure" ? 1080 : 900,
+    kind,
+    particles,
+    ...palette
+  });
+  if (visualBursts.length > 8) visualBursts.shift();
+}
+
+function drawBeamParticles(timestamp, targetX, targetY, reactorMode, empOverloadMode, dualLaneMode) {
+  if (!scanEnabled || !running) return;
+  const deltaX = targetX - 506;
+  const deltaY = targetY - 107;
+  const beamLength = Math.hypot(deltaX, deltaY);
+  if (!beamLength) return;
+  const perpendicularX = -deltaY / beamLength;
+  const perpendicularY = deltaX / beamLength;
+  const color = empOverloadMode ? "123, 207, 255"
+    : reactorMode ? "255, 205, 109"
+      : dualLaneMode ? "209, 217, 255" : "153, 255, 225";
+
+  labContext.save();
+  labContext.globalCompositeOperation = "lighter";
+  beamParticles.forEach((particle) => {
+    const progress = (particle.phase + timestamp / 1000 * particle.speed) % 1;
+    const shimmer = Math.sin(timestamp / 115 + particle.phase * 12) * 1.1;
+    const offset = particle.side + shimmer;
+    const x = 506 + deltaX * progress + perpendicularX * offset;
+    const y = 107 + deltaY * progress + perpendicularY * offset;
+    const tailProgress = Math.max(0, progress - 0.035);
+    const tailX = 506 + deltaX * tailProgress + perpendicularX * offset;
+    const tailY = 107 + deltaY * tailProgress + perpendicularY * offset;
+    const alpha = 0.24 + Math.sin(progress * Math.PI) * 0.66;
+
+    labContext.globalAlpha = alpha;
+    labContext.beginPath();
+    labContext.moveTo(tailX, tailY);
+    labContext.lineTo(x, y);
+    labContext.strokeStyle = `rgba(${color}, 0.7)`;
+    labContext.lineWidth = particle.size * 0.8;
+    labContext.shadowColor = empOverloadMode ? "#67caff" : reactorMode ? "#ffc46a" : dualLaneMode ? "#c1ceff" : "#8dffe0";
+    labContext.shadowBlur = 7;
+    labContext.stroke();
+    labContext.beginPath();
+    labContext.arc(x, y, particle.size, 0, Math.PI * 2);
+    labContext.fillStyle = "#f4ffff";
+    labContext.shadowBlur = 10;
+    labContext.fill();
+  });
+  labContext.restore();
+}
+
+function drawImpactEffects(timestamp) {
+  visualBursts = visualBursts.filter((burst) => timestamp - burst.startedAt < burst.duration);
+  if (!visualBursts.length) return;
+
+  labContext.save();
+  labContext.globalCompositeOperation = "lighter";
+  visualBursts.forEach((burst) => {
+    const age = Math.max(0, timestamp - burst.startedAt);
+    const progress = Math.min(1, age / burst.duration);
+    const fade = 1 - progress;
+    const radius = 7 + progress * (burst.kind === "emp" ? 42 : 34);
+
+    labContext.globalAlpha = fade * 0.82;
+    labContext.beginPath();
+    labContext.arc(burst.x, burst.y, radius, 0, Math.PI * 2);
+    labContext.strokeStyle = `rgba(${burst.rgb}, ${0.72 * fade})`;
+    labContext.lineWidth = burst.kind === "failure" ? 2.6 : 1.7;
+    labContext.shadowColor = burst.glow;
+    labContext.shadowBlur = 13;
+    labContext.stroke();
+
+    if (progress < 0.28) {
+      const flashRadius = 3 + progress * 48;
+      const flash = labContext.createRadialGradient(burst.x, burst.y, 0, burst.x, burst.y, flashRadius);
+      flash.addColorStop(0, `rgba(255, 255, 240, ${0.82 * fade})`);
+      flash.addColorStop(0.22, `rgba(${burst.rgb}, ${0.56 * fade})`);
+      flash.addColorStop(1, `rgba(${burst.rgb}, 0)`);
+      labContext.fillStyle = flash;
+      labContext.beginPath();
+      labContext.arc(burst.x, burst.y, flashRadius, 0, Math.PI * 2);
+      labContext.fill();
+    }
+
+    burst.particles.forEach((particle) => {
+      const travel = particle.speed * age / 1000 * (1 - progress * 0.18);
+      const gravity = age * age * 0.000025;
+      const directionX = Math.cos(particle.angle);
+      const directionY = Math.sin(particle.angle);
+      const x = burst.x + directionX * travel;
+      const y = burst.y + directionY * travel + gravity;
+      const tail = Math.min(13, travel * 0.22 + 2);
+      labContext.globalAlpha = fade * 0.9;
+      labContext.beginPath();
+      labContext.moveTo(x - directionX * tail, y - directionY * tail);
+      labContext.lineTo(x, y);
+      labContext.strokeStyle = `rgba(${burst.rgb}, ${fade * 0.75})`;
+      labContext.lineWidth = particle.size;
+      labContext.shadowColor = burst.glow;
+      labContext.shadowBlur = 8;
+      labContext.stroke();
+      labContext.beginPath();
+      labContext.arc(x, y, particle.size * fade, 0, Math.PI * 2);
+      labContext.fillStyle = particle.color;
+      labContext.fill();
+    });
+  });
+  labContext.restore();
 }
 
 function drawScanGates() {
@@ -2444,6 +2612,11 @@ function drawLaboratory(timestamp = 0) {
   drawHeatSources(timestamp);
   if (levels[sessionLevelId].anodeInitialTemperature) drawMovingAnodes(timestamp);
 
+  const beamDeltaX = beamTargetX - 506;
+  const beamDeltaY = beamTargetY - 107;
+  const beamLength = Math.max(1, Math.hypot(beamDeltaX, beamDeltaY));
+  const beamNormalX = -beamDeltaY / beamLength;
+  const beamNormalY = beamDeltaX / beamLength;
   const beamGradient = labContext.createLinearGradient(506, 107, beamTargetX, beamTargetY);
   beamGradient.addColorStop(0, empOverloadMode ? "rgba(99, 173, 255, 0.18)"
     : reactorMode ? "rgba(255, 152, 60, 0.19)"
@@ -2456,22 +2629,58 @@ function drawLaboratory(timestamp = 0) {
     : dualLaneMode ? "rgba(223, 231, 255, 0.98)" : "rgba(184, 255, 233, 0.96)");
   labContext.save();
   labContext.globalCompositeOperation = "lighter";
+  const coneWidth = scanEnabled ? 4.2 : 2.1;
+  labContext.beginPath();
+  labContext.moveTo(506 + beamNormalX * coneWidth, 107 + beamNormalY * coneWidth);
+  labContext.lineTo(beamTargetX + beamNormalX, beamTargetY + beamNormalY);
+  labContext.lineTo(beamTargetX - beamNormalX, beamTargetY - beamNormalY);
+  labContext.lineTo(506 - beamNormalX * coneWidth, 107 - beamNormalY * coneWidth);
+  labContext.closePath();
+  labContext.fillStyle = beamGradient;
+  labContext.fill();
+
   labContext.beginPath();
   labContext.moveTo(506, 107);
   labContext.lineTo(beamTargetX, beamTargetY);
   labContext.strokeStyle = beamGradient;
-  labContext.lineWidth = 2;
+  labContext.lineWidth = scanEnabled ? 3.2 : 1.7;
   labContext.shadowColor = empOverloadMode ? "rgba(65, 154, 255, 0.98)"
     : reactorMode ? "rgba(255, 117, 42, 0.98)"
     : dualLaneMode ? "rgba(145, 164, 255, 0.96)" : "rgba(93, 255, 224, 0.9)";
-  labContext.shadowBlur = scanEnabled ? 14 : 8;
+  labContext.shadowBlur = scanEnabled ? 20 : 8;
   labContext.stroke();
+
   labContext.beginPath();
-  labContext.arc(beamTargetX, beamTargetY, scanEnabled ? 4 : 3, 0, Math.PI * 2);
+  labContext.moveTo(506, 107);
+  labContext.lineTo(beamTargetX, beamTargetY);
+  labContext.strokeStyle = empOverloadMode ? "rgba(231, 250, 255, 0.86)"
+    : reactorMode ? "rgba(255, 249, 218, 0.9)"
+      : dualLaneMode ? "rgba(238, 241, 255, 0.84)" : "rgba(223, 255, 246, 0.82)";
+  labContext.lineWidth = scanEnabled ? 0.9 : 0.65;
+  labContext.shadowColor = "#ffffff";
+  labContext.shadowBlur = 8;
+  labContext.stroke();
+
+  drawBeamParticles(timestamp, beamTargetX, beamTargetY, reactorMode, empOverloadMode, dualLaneMode);
+  const endpointPulse = 0.72 + (Math.sin(timestamp / 105) + 1) * 0.14;
+  const endpointGlow = labContext.createRadialGradient(beamTargetX, beamTargetY, 0, beamTargetX, beamTargetY, 12 + endpointPulse * 7);
+  endpointGlow.addColorStop(0, empOverloadMode ? "rgba(232, 249, 255, 0.82)"
+    : reactorMode ? "rgba(255, 239, 188, 0.88)"
+      : dualLaneMode ? "rgba(237, 240, 255, 0.8)" : "rgba(218, 255, 243, 0.8)");
+  endpointGlow.addColorStop(1, empOverloadMode ? "rgba(104, 201, 255, 0)"
+    : reactorMode ? "rgba(255, 157, 63, 0)"
+      : dualLaneMode ? "rgba(158, 174, 255, 0)" : "rgba(92, 255, 223, 0)");
+  labContext.beginPath();
+  labContext.arc(beamTargetX, beamTargetY, 12 + endpointPulse * 7, 0, Math.PI * 2);
+  labContext.fillStyle = endpointGlow;
+  labContext.fill();
+  labContext.beginPath();
+  labContext.arc(beamTargetX, beamTargetY, scanEnabled ? 3.7 + endpointPulse : 2.6, 0, Math.PI * 2);
   labContext.fillStyle = empOverloadMode ? "#dff4ff" : reactorMode ? "#fff4ca" : dualLaneMode ? "#e1e8ff" : "#ccfff0";
-  labContext.shadowBlur = 13;
+  labContext.shadowBlur = 18;
   labContext.fill();
   labContext.restore();
+  drawImpactEffects(timestamp);
 
   labContext.save();
   labContext.translate(506, 107);
@@ -2563,18 +2772,32 @@ function drawLaboratory(timestamp = 0) {
     labContext.stroke();
   }
 
-  labParticles.forEach((particle) => {
+  labParticles.forEach((particle, index) => {
     const y = (particle.y - timestamp / 1000 * particle.speed + 230) % 230;
     const pulse = 0.42 + (Math.sin(timestamp / 640 + particle.phase) + 1) * 0.23;
+    const x = particle.x + Math.sin(timestamp / 720 + particle.phase) * 2.5;
     const insideChamber = empOverloadMode
-      ? particle.x > 305 && particle.x < 705 && y > 34 && y < 174
+      ? x > 305 && x < 705 && y > 34 && y < 174
       : reactorMode
-      ? particle.x > 285 && particle.x < 728 && y > 24 && y < 184
+      ? x > 285 && x < 728 && y > 24 && y < 184
       : dualLaneMode
-      ? particle.x > 355 && particle.x < 660 && (y > 40 && y < 96 || y > 120 && y < 176)
-      : particle.x > 385 && particle.x < 650 && y > 55 && y < 159;
+      ? x > 355 && x < 660 && (y > 40 && y < 96 || y > 120 && y < 176)
+      : x > 385 && x < 650 && y > 55 && y < 159;
+    const particleRadius = particle.radius * (0.72 + pulse * 0.5);
+    if (index % 4 === 0) {
+      labContext.beginPath();
+      labContext.moveTo(x, y + particleRadius * 2.5);
+      labContext.lineTo(x - particle.speed * 0.12, y);
+      labContext.strokeStyle = insideChamber
+        ? empOverloadMode ? `rgba(119, 207, 255, ${pulse * 0.38})`
+          : reactorMode ? `rgba(255, 197, 113, ${pulse * 0.42})`
+            : dualLaneMode ? `rgba(188, 200, 255, ${pulse * 0.38})` : `rgba(141, 255, 225, ${pulse * 0.38})`
+        : `rgba(154, 196, 213, ${pulse * 0.18})`;
+      labContext.lineWidth = 0.6;
+      labContext.stroke();
+    }
     labContext.beginPath();
-    labContext.arc(particle.x, y, particle.radius, 0, Math.PI * 2);
+    labContext.arc(x, y, particleRadius, 0, Math.PI * 2);
     labContext.fillStyle = insideChamber
       ? empOverloadMode ? `rgba(105, 188, 255, ${pulse})`
         : reactorMode ? `rgba(255, 192, 112, ${pulse})`
@@ -2585,7 +2808,7 @@ function drawLaboratory(timestamp = 0) {
     labContext.shadowColor = insideChamber
       ? empOverloadMode ? "#4eabff" : reactorMode ? "#ff9c4c" : dualLaneMode ? "#a9baff" : "#78f1d5"
       : empOverloadMode ? "#376fd0" : reactorMode ? "#4c94d2" : dualLaneMode ? "#7587de" : "#49a891";
-    labContext.shadowBlur = insideChamber ? 8 : 4;
+    labContext.shadowBlur = insideChamber ? 8 + pulse * 3 : 4 + pulse * 2;
     labContext.fill();
   });
   labContext.shadowBlur = 0;
