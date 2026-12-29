@@ -7,8 +7,27 @@ const materials = {
   platinum: { label: "Platinum element", resistance: 10.6, coefficient: 0.00385 },
   nichrome: { label: "Nichrome element", resistance: 7.5, coefficient: 0.0004 }
 };
+const levels = {
+  "001": { name: "First Light", drive: 62, irradiance: 42, material: "tungsten" },
+  "002": { name: "Thermal Drift", drive: 72, irradiance: 56, material: "platinum" },
+  "003": { name: "Deep Vacuum", drive: 91, irradiance: 83, material: "nichrome" }
+};
 
 const elements = {
+  appShell: document.querySelector("#app-shell"),
+  menuScreen: document.querySelector("#main-menu"),
+  menuHome: document.querySelector("#menu-home"),
+  menuLevels: document.querySelector("#menu-levels"),
+  menuInstructions: document.querySelector("#menu-instructions"),
+  playGame: document.querySelector("#play-game"),
+  levelSelect: document.querySelector("#level-select-control"),
+  instructions: document.querySelector("#instructions-control"),
+  soundToggle: document.querySelector("#sound-toggle"),
+  soundState: document.querySelector("#sound-state"),
+  soundFeedback: document.querySelector("#sound-feedback"),
+  returnToMenu: document.querySelector("#return-to-menu"),
+  experimentNumber: document.querySelector("#experiment-number"),
+  activeLevel: document.querySelector("#active-level"),
   chart: document.querySelector("#response-chart"),
   labCanvas: document.querySelector("#lab-canvas"),
   drive: document.querySelector("#drive"),
@@ -36,8 +55,101 @@ const labParticles = Array.from({ length: 34 }, () => ({
   phase: Math.random() * Math.PI * 2
 }));
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-let running = true;
+let running = false;
 let displayedSignal = 2.84;
+let ambientEnabled = false;
+let audioContext = null;
+let ambientGain = null;
+let ambientOscillators = [];
+
+function showMenuView(view) {
+  elements.menuHome.hidden = view !== "home";
+  elements.menuLevels.hidden = view !== "levels";
+  elements.menuInstructions.hidden = view !== "instructions";
+}
+
+function startLevel(levelId) {
+  const level = levels[levelId];
+  if (!level) {
+    console.error("Cannot start an unknown laboratory level.", levelId);
+    return;
+  }
+
+  elements.menuScreen.hidden = true;
+  elements.appShell.hidden = false;
+  elements.experimentNumber.textContent = `EXPERIMENT ${levelId}`;
+  elements.activeLevel.textContent = `LEVEL ${Number(levelId)} · ${level.name.toUpperCase()}`;
+  elements.drive.value = String(level.drive);
+  elements.irradiance.value = String(level.irradiance);
+  elements.material.value = level.material;
+  setRunning(true);
+  updateReadouts();
+  history.fill(displayedSignal);
+  drawChart();
+  drawLaboratory();
+  window.requestAnimationFrame(animateLaboratory);
+}
+
+function returnToMainMenu() {
+  setRunning(false);
+  elements.appShell.hidden = true;
+  elements.menuScreen.hidden = false;
+  showMenuView("home");
+  elements.playGame.focus();
+}
+
+function updateSoundControl() {
+  elements.soundToggle.setAttribute("aria-pressed", String(ambientEnabled));
+  elements.soundState.textContent = ambientEnabled ? "ON" : "OFF";
+}
+
+async function toggleAmbientSound() {
+  elements.soundToggle.disabled = true;
+  elements.soundFeedback.textContent = "";
+  try {
+    if (ambientEnabled) {
+      if (audioContext && ambientGain) {
+        ambientGain.gain.setTargetAtTime(0, audioContext.currentTime, 0.05);
+        ambientOscillators.forEach((oscillator) => oscillator.stop(audioContext.currentTime + 0.2));
+      }
+      ambientGain = null;
+      ambientOscillators = [];
+      ambientEnabled = false;
+      updateSoundControl();
+      return;
+    }
+
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) {
+      elements.soundFeedback.textContent = "AUDIO IS NOT AVAILABLE IN THIS BROWSER.";
+      return;
+    }
+
+    audioContext = audioContext || new AudioContextConstructor();
+    await audioContext.resume();
+    ambientGain = audioContext.createGain();
+    ambientGain.gain.setValueAtTime(0, audioContext.currentTime);
+    ambientGain.gain.setTargetAtTime(0.009, audioContext.currentTime, 0.4);
+    ambientGain.connect(audioContext.destination);
+    ambientOscillators = [48, 72].map((frequency, index) => {
+      const oscillator = audioContext.createOscillator();
+      oscillator.type = index === 0 ? "sine" : "triangle";
+      oscillator.frequency.value = frequency;
+      oscillator.connect(ambientGain);
+      oscillator.start();
+      return oscillator;
+    });
+    ambientEnabled = true;
+    updateSoundControl();
+  } catch (error) {
+    ambientEnabled = false;
+    updateSoundControl();
+    elements.soundFeedback.textContent = "AUDIO COULD NOT START. CHECK BROWSER PERMISSIONS.";
+    console.error("Unable to toggle ambient laboratory audio.", error);
+  } finally {
+    elements.soundToggle.disabled = false;
+  }
+}
 
 function roundedRect(context, x, y, width, height, radius) {
   const corner = Math.min(radius, width / 2, height / 2);
@@ -243,6 +355,7 @@ function drawLaboratory(timestamp = 0) {
 }
 
 function animateLaboratory(timestamp) {
+  if (elements.appShell.hidden) return;
   drawLaboratory(timestamp);
   if (!reducedMotion.matches) window.requestAnimationFrame(animateLaboratory);
 }
@@ -368,20 +481,39 @@ function setRunning(nextRunning) {
 });
 elements.material.addEventListener("change", updateReadouts);
 elements.runToggle.addEventListener("click", () => setRunning(!running));
-elements.reset.addEventListener("click", () => {
-  elements.drive.value = "62";
-  elements.irradiance.value = "42";
-  elements.material.value = "tungsten";
-  setRunning(true);
-  updateReadouts();
-  history.fill(displayedSignal);
-  drawChart();
+elements.reset.addEventListener("click", () => startLevel("001"));
+elements.playGame.addEventListener("click", () => startLevel("001"));
+elements.levelSelect.addEventListener("click", () => showMenuView("levels"));
+elements.instructions.addEventListener("click", () => showMenuView("instructions"));
+elements.soundToggle.addEventListener("click", toggleAmbientSound);
+elements.returnToMenu.addEventListener("click", returnToMainMenu);
+document.querySelectorAll(".level-card").forEach((card) => {
+  card.addEventListener("click", () => startLevel(card.dataset.level));
+});
+document.querySelector("#back-from-levels").addEventListener("click", () => {
+  showMenuView("home");
+  elements.levelSelect.focus();
+});
+document.querySelector("#back-from-instructions").addEventListener("click", () => {
+  showMenuView("home");
+  elements.instructions.focus();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  if (!elements.appShell.hidden) returnToMainMenu();
+  else if (elements.menuHome.hidden) {
+    showMenuView("home");
+    elements.playGame.focus();
+  }
 });
 window.addEventListener("resize", () => {
   drawChart();
   drawLaboratory();
 });
 
+showMenuView("home");
+updateSoundControl();
+setRunning(false);
 updateReadouts();
 updateClock();
 drawChart();

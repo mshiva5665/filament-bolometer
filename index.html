@@ -13,7 +13,96 @@
     <script src="app.js" defer></script>
   </head>
   <body>
-    <div class="app-shell">
+    <main class="main-menu" id="main-menu" aria-label="Filament: The Blackbody Protocol main menu">
+      <div class="menu-backdrop" aria-hidden="true"></div>
+      <div class="menu-particles" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <div class="menu-topline">
+        <a class="brand" href="#" aria-label="Filament main menu">
+          <span class="brand-mark" aria-hidden="true"><span></span></span>
+          <span>FILAMENT<span class="brand-divider">/</span>LAB</span>
+        </a>
+        <span class="menu-build"><span class="status-dot"></span> FIELD SIMULATION <span>v0.3</span></span>
+      </div>
+
+      <div class="menu-reactor" aria-hidden="true">
+        <div class="reactor-orbit orbit-one"></div>
+        <div class="reactor-orbit orbit-two"></div>
+        <div class="reactor-glass">
+          <div class="reactor-filament"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <span class="reactor-terminal terminal-a"></span><span class="reactor-terminal terminal-b"></span>
+          <span class="reactor-glass-glint"></span>
+        </div>
+        <span class="reactor-base"></span>
+        <span class="reactor-scan"></span>
+      </div>
+
+      <div class="menu-content">
+        <section class="menu-view menu-home" id="menu-home">
+          <div class="menu-copy">
+            <p class="menu-kicker"><span class="kicker-pulse"></span> DEEP SPACE RESEARCH DIVISION <span class="kicker-divider">/</span> 2086</p>
+            <h1 class="game-title"><span>FILAMENT</span><span class="game-subtitle"><i></i> THE BLACKBODY PROTOCOL</span></h1>
+            <p class="menu-description">Out here, even the dark has a temperature.</p>
+            <div class="menu-coordinates"><span>SECTOR 07</span><i></i><span>VACUUM ARRAY</span><i></i><span>SIMULATION 01</span></div>
+          </div>
+          <nav class="menu-navigation" aria-label="Main menu">
+            <p class="nav-eyebrow">SELECT YOUR OPERATION</p>
+            <button class="menu-button menu-button-primary" id="play-game" type="button">
+              <span class="button-symbol" aria-hidden="true">▶</span><span>PLAY</span><span class="button-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button class="menu-button" id="level-select-control" type="button">
+              <span class="button-symbol" aria-hidden="true">◈</span><span>LEVEL SELECT</span><span class="button-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button class="menu-button" id="instructions-control" type="button">
+              <span class="button-symbol" aria-hidden="true">⌘</span><span>INSTRUCTIONS</span><span class="button-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button class="menu-button sound-button" id="sound-toggle" type="button" aria-pressed="false">
+              <span class="button-symbol sound-glyph" aria-hidden="true">♫</span><span>AMBIENT SOUND</span><span class="sound-state" id="sound-state">OFF</span>
+            </button>
+            <p class="sound-feedback" id="sound-feedback" aria-live="polite"></p>
+          </nav>
+        </section>
+
+        <section class="menu-view menu-subview" id="menu-levels" hidden aria-labelledby="levels-heading">
+          <div class="subview-heading">
+            <p class="menu-kicker"><span class="kicker-pulse"></span> CAMPAIGN ARCHIVE <span class="kicker-divider">/</span> 03 OPERATIONS</p>
+            <h2 id="levels-heading">Choose your <span>experiment.</span></h2>
+            <p>Each run is a new signal waiting to be found.</p>
+          </div>
+          <div class="level-list">
+            <button class="level-card" type="button" data-level="001">
+              <span class="level-number">01</span><span class="level-copy"><strong>FIRST LIGHT</strong><small>Calibrate the tungsten filament.</small></span><span class="level-meta">CALIBRATION</span><span class="level-arrow">↗</span>
+            </button>
+            <button class="level-card" type="button" data-level="002">
+              <span class="level-number">02</span><span class="level-copy"><strong>THERMAL DRIFT</strong><small>Track an unstable radiation source.</small></span><span class="level-meta">SPECTRAL ANALYSIS</span><span class="level-arrow">↗</span>
+            </button>
+            <button class="level-card" type="button" data-level="003">
+              <span class="level-number">03</span><span class="level-copy"><strong>DEEP VACUUM</strong><small>Push the detector to its limits.</small></span><span class="level-meta">ADVANCED</span><span class="level-arrow">↗</span>
+            </button>
+          </div>
+          <button class="menu-back-button" id="back-from-levels" type="button">← <span>BACK TO MAIN MENU</span></button>
+        </section>
+
+        <section class="menu-view menu-subview instructions-view" id="menu-instructions" hidden aria-labelledby="instructions-heading">
+          <div class="subview-heading">
+            <p class="menu-kicker"><span class="kicker-pulse"></span> FIELD MANUAL <span class="kicker-divider">/</span> QUICK START</p>
+            <h2 id="instructions-heading">Read the <span>radiation.</span></h2>
+            <p>Operate the bolometer. Follow the signal. Keep the filament stable.</p>
+          </div>
+          <div class="instruction-grid">
+            <article><span>01</span><h3>Choose a run</h3><p>Select a level or start with First Light to load a detector preset.</p></article>
+            <article><span>02</span><h3>Tune the detector</h3><p>Adjust drive current and incident power to change temperature and resistance.</p></article>
+            <article><span>03</span><h3>Read the trace</h3><p>Watch the live signal chart. Pause, resume, or reset the experiment at any time.</p></article>
+          </div>
+          <button class="menu-back-button" id="back-from-instructions" type="button">← <span>BACK TO MAIN MENU</span></button>
+        </section>
+      </div>
+
+      <div class="menu-footer"><span>◉ &nbsp; EXPERIMENTAL PHYSICS UNIT</span><span>ALL SYSTEMS SIMULATED <i>·</i> NO SIGNAL IS TOO SMALL</span></div>
+    </main>
+
+    <div class="app-shell" id="app-shell" hidden>
       <header class="topbar">
         <a class="brand" href="#" aria-label="Filament Bolometer Lab home">
           <span class="brand-mark" aria-hidden="true"><span></span></span>
@@ -22,6 +111,7 @@
         <div class="topbar-meta">
           <span class="system-status"><span class="status-dot"></span> SYSTEM NOMINAL</span>
           <span class="topbar-time" id="clock">00:00:00 UTC</span>
+          <button class="return-menu-button" id="return-to-menu" type="button">MAIN MENU <span aria-hidden="true">↗</span></button>
         </div>
       </header>
 
@@ -29,7 +119,7 @@
         <aside class="control-panel">
           <div class="panel-heading">
             <div>
-              <p class="eyebrow">EXPERIMENT 001</p>
+              <p class="eyebrow" id="experiment-number">EXPERIMENT 001</p>
               <h1>Thermal<br>radiation</h1>
             </div>
             <span class="experiment-icon" aria-hidden="true">◉</span>
@@ -77,6 +167,7 @@
             <div>
               <p class="eyebrow">DETECTOR ARRAY <span class="heading-separator">/</span> CHANNEL 01</p>
               <h2>Bolometer response</h2>
+              <span class="active-level" id="active-level">LEVEL 01 <i>·</i> FIRST LIGHT</span>
             </div>
             <button class="run-button" id="run-toggle" type="button" aria-label="Pause simulation"><span class="run-icon" aria-hidden="true">Ⅱ</span><span>PAUSE</span></button>
           </div>
