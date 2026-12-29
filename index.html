@@ -301,6 +301,13 @@
             <div class="scene-corner scene-corner-br"></div>
           </section>
 
+          <div class="emp-status" id="emp-status" data-state="standby" role="status" aria-live="polite" hidden>
+            <span class="emp-status-beacon" aria-hidden="true"></span>
+            <strong id="emp-status-label">NEXT EMP PULSE</strong>
+            <span class="emp-countdown" id="emp-countdown" aria-live="off">15 S</span>
+            <span class="emp-status-detail" id="emp-status-detail">MOST-RECENT SWITCH WILL LOCK</span>
+          </div>
+
           <div class="target-progress" aria-label="Current target detection progress">
             <div class="target-progress-head"><span id="target-progress-label">DETECTION LOCK</span><strong id="target-progress-count">0 / 2</strong></div>
             <span class="target-progress-meter" id="target-progress-meter" role="progressbar" aria-label="Current target lock progress" aria-valuemin="0" aria-valuemax="2" aria-valuenow="0"><span id="target-progress-fill"></span></span>

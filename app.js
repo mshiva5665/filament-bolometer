@@ -86,6 +86,9 @@ const levels = {
     drive: 91,
     irradiance: 83,
     material: "nichrome",
+    empPulseInterval: 15,
+    empWarningDuration: 3,
+    empLockDuration: 4,
     beatDuration: 1400,
     hitWindow: 0.12,
     lockBeats: 3,
@@ -182,6 +185,10 @@ const elements = {
   targetProgressMeter: document.querySelector("#target-progress-meter"),
   targetProgressFill: document.querySelector("#target-progress-fill"),
   missionProgressDetail: document.querySelector("#mission-progress-detail"),
+  empStatus: document.querySelector("#emp-status"),
+  empStatusLabel: document.querySelector("#emp-status-label"),
+  empStatusDetail: document.querySelector("#emp-status-detail"),
+  empCountdown: document.querySelector("#emp-countdown"),
   labCaptionLabel: document.querySelector("#lab-level-label"),
   labCaptionTitle: document.querySelector("#lab-chamber-title"),
   labCaptionDetail: document.querySelector("#lab-chamber-detail"),
@@ -250,6 +257,10 @@ let completionBonus = 0;
 let victoryReplayLevelId = "001";
 let victoryContinueLevelId = "002";
 let anodeTemperatures = [];
+let empPulseCountdown = 0;
+let empLockRemaining = 0;
+let empLockedSwitch = null;
+let lastUsedSwitch = "scan";
 let levelStartedAt = performance.now();
 let lastGameTick = performance.now();
 let lastAccuracyEvent = null;
@@ -417,6 +428,38 @@ function updateAnodeTemperatures(elapsed) {
   return false;
 }
 
+function isEmpSwitchLocked(switchName) {
+  return sessionLevelId === "003" && empLockRemaining > 0 && empLockedSwitch === switchName;
+}
+
+function updateEmpStatus() {
+  const level = levels[sessionLevelId];
+  const empEnabled = Boolean(level.empPulseInterval);
+  const isLocked = empLockRemaining > 0;
+  const isWarning = empEnabled && !isLocked && empPulseCountdown <= level.empWarningDuration;
+
+  elements.scanToggle.disabled = levelCompleted || levelFailed || isEmpSwitchLocked("scan");
+  elements.runToggle.disabled = levelCompleted || levelFailed || isEmpSwitchLocked("run");
+  elements.empStatus.hidden = !empEnabled;
+  elements.sensorControls.classList.toggle("is-emp-warning", isWarning);
+  elements.sensorControls.classList.toggle("is-emp-locked", isLocked);
+  if (!empEnabled) return;
+
+  const switchLabel = lastUsedSwitch === "run" ? "PAUSE / RESUME" : "SCAN SWEEP";
+  const state = isLocked ? "locked" : isWarning ? "warning" : "standby";
+  const label = isLocked
+    ? "EMP SWITCH LOCKED"
+    : isWarning ? "EMP DISCHARGE IMMINENT" : "NEXT EMP PULSE";
+  const detail = isLocked
+    ? `${empLockedSwitch === "run" ? "PAUSE / RESUME" : "SCAN SWEEP"} WILL AUTO-UNLOCK`
+    : isWarning ? `${switchLabel} WILL LOCK` : "MOST-RECENT SWITCH WILL LOCK";
+  const countdown = `${Math.ceil(Math.max(0, isLocked ? empLockRemaining : empPulseCountdown))} S`;
+  if (elements.empStatus.dataset.state !== state) elements.empStatus.dataset.state = state;
+  if (elements.empStatusLabel.textContent !== label) elements.empStatusLabel.textContent = label;
+  if (elements.empStatusDetail.textContent !== detail) elements.empStatusDetail.textContent = detail;
+  if (elements.empCountdown.textContent !== countdown) elements.empCountdown.textContent = countdown;
+}
+
 function updateGameHud() {
   const minutes = String(Math.floor(elapsedSeconds / 60)).padStart(2, "0");
   const seconds = String(Math.floor(elapsedSeconds % 60)).padStart(2, "0");
@@ -472,6 +515,7 @@ function updateGameHud() {
         ? `A/B PATTERN · ${heatSources.length} SOURCES`
         : `DUAL LANES · ${heatSources.length} SOURCES`
       : "NO SHUTTERS IN THIS RUN";
+  updateEmpStatus();
   updateAnodeTelemetry();
 }
 
@@ -749,6 +793,7 @@ function updateGameState() {
   if (scanEnabled) sensorEnergy = Math.max(0, sensorEnergy - elapsed * 0.42);
   else sensorEnergy = Math.min(100, sensorEnergy + elapsed * 1.4);
 
+  updateEmpSystem(elapsed);
   if (updateAnodeTemperatures(elapsed)) return;
 
   const beatIndex = Math.floor(rhythmElapsed / levels[sessionLevelId].beatDuration);
@@ -766,6 +811,24 @@ function updateGameState() {
 
   if (sensorEnergy <= 0 && scanEnabled) setScanEnabled(false);
   updateGameHud();
+}
+
+function updateEmpSystem(elapsed) {
+  const level = levels[sessionLevelId];
+  if (!level.empPulseInterval) return;
+
+  empPulseCountdown -= elapsed;
+  if (empLockRemaining > 0) {
+    empLockRemaining = Math.max(0, empLockRemaining - elapsed);
+    if (empLockRemaining === 0) empLockedSwitch = null;
+  }
+
+  if (empPulseCountdown <= 0) {
+    empPulseCountdown = level.empPulseInterval;
+    empLockedSwitch = lastUsedSwitch;
+    empLockRemaining = level.empLockDuration;
+  }
+  updateEmpStatus();
 }
 
 function startLevel(levelId) {
@@ -792,6 +855,10 @@ function startLevel(levelId) {
   score = 0;
   completionBonus = 0;
   sensorEnergy = 100;
+  empPulseCountdown = level.empPulseInterval || 0;
+  empLockRemaining = 0;
+  empLockedSwitch = null;
+  lastUsedSwitch = "scan";
   levelCompleted = false;
   levelFailed = false;
   anodeTemperatures = level.laneYs ? level.laneYs.map(() => level.anodeInitialTemperature) : [];
@@ -897,6 +964,8 @@ function handleSensorKeydown(event) {
   const key = event.key.toLowerCase();
   if (event.code === "Space") {
     event.preventDefault();
+    if (isEmpSwitchLocked("scan")) return;
+    lastUsedSwitch = "scan";
     setScanEnabled(!scanEnabled);
     return;
   }
@@ -923,12 +992,13 @@ function handleSensorKeydown(event) {
 }
 
 function setScanEnabled(enabled) {
+  if (enabled && isEmpSwitchLocked("scan")) return;
   if (enabled && (sensorEnergy <= 0 || levelCompleted || levelFailed)) {
     scanEnabled = false;
     elements.scanToggle.setAttribute("aria-pressed", "false");
     elements.scanToggle.setAttribute("aria-label", "Resume scanning beam");
     elements.scanState.textContent = "OFF";
-    elements.scanToggle.disabled = levelCompleted || levelFailed;
+    elements.scanToggle.disabled = levelCompleted || levelFailed || isEmpSwitchLocked("scan");
     updateGameHud();
     return;
   }
@@ -936,7 +1006,7 @@ function setScanEnabled(enabled) {
   elements.scanToggle.setAttribute("aria-pressed", String(scanEnabled));
   elements.scanToggle.setAttribute("aria-label", scanEnabled ? "Pause scanning beam" : "Resume scanning beam");
   elements.scanState.textContent = scanEnabled ? "ON" : "OFF";
-  elements.scanToggle.disabled = levelCompleted || levelFailed;
+  elements.scanToggle.disabled = levelCompleted || levelFailed || isEmpSwitchLocked("scan");
   if (!scanEnabled && running && !levelCompleted) {
     heatSources.forEach((source) => {
       if (!source.detected) source.lockHits = 0;
@@ -1412,7 +1482,11 @@ function drawAdvancedVacuumTube(x, y, timestamp, phase) {
 }
 
 function drawEmpOverloadChamber(driveFraction, timestamp) {
-  const surge = 0.5 + (Math.sin(timestamp / 270) + 1) * 0.25;
+  const pulseWarning = empPulseCountdown > 0
+    && empPulseCountdown <= levels["003"].empWarningDuration;
+  const pulseLocked = empLockRemaining > 0;
+  const surge = 0.5 + (Math.sin(timestamp / 270) + 1) * 0.25
+    + (pulseWarning ? 0.15 : pulseLocked ? 0.28 : 0);
   const chamberGlow = labContext.createRadialGradient(506, 89, 10, 506, 89, 260);
   chamberGlow.addColorStop(0, `rgba(255, 83, 34, ${0.13 + driveFraction * 0.12})`);
   chamberGlow.addColorStop(0.42, `rgba(49, 112, 222, ${0.12 + surge * 0.09})`);
@@ -1504,6 +1578,21 @@ function drawEmpOverloadChamber(driveFraction, timestamp) {
   labContext.shadowBlur = 15 + surge * 9;
   labContext.fill();
   labContext.restore();
+
+  if (pulseWarning || pulseLocked) {
+    const pulseColor = pulseLocked ? "82, 183, 255" : "255, 102, 57";
+    const pulseOpacity = 0.42 + (Math.sin(timestamp / 90) + 1) * 0.16;
+    labContext.save();
+    labContext.globalCompositeOperation = "lighter";
+    labContext.strokeStyle = `rgba(${pulseColor}, ${pulseOpacity})`;
+    labContext.lineWidth = pulseLocked ? 2 : 1.5;
+    labContext.shadowColor = `rgba(${pulseColor}, 0.72)`;
+    labContext.shadowBlur = pulseLocked ? 17 : 11;
+    labContext.beginPath();
+    labContext.ellipse(506, 58, 55 + Math.sin(timestamp / 120) * 4, 34, timestamp / 1100, 0, Math.PI * 2);
+    labContext.stroke();
+    labContext.restore();
+  }
 
   drawAdvancedVacuumTube(342, 115, timestamp, 0.4);
   drawAdvancedVacuumTube(686, 115, timestamp, 2.2);
@@ -1935,11 +2024,13 @@ function takeSample() {
 }
 
 function setRunning(nextRunning) {
+  if (nextRunning && isEmpSwitchLocked("run")) return;
   running = nextRunning;
   elements.runToggle.innerHTML = running
     ? '<span class="run-icon" aria-hidden="true">Ⅱ</span><span>PAUSE</span>'
     : '<span class="run-icon" aria-hidden="true">▶</span><span>RESUME</span>';
   elements.runToggle.setAttribute("aria-label", running ? "Pause simulation" : "Resume simulation");
+  elements.runToggle.disabled = levelCompleted || levelFailed || isEmpSwitchLocked("run");
   updateGameHud();
   updateRhythmReadout();
 }
@@ -1948,7 +2039,11 @@ function setRunning(nextRunning) {
   control.addEventListener("input", updateReadouts);
 });
 elements.material.addEventListener("change", updateReadouts);
-elements.runToggle.addEventListener("click", () => setRunning(!running));
+elements.runToggle.addEventListener("click", () => {
+  if (isEmpSwitchLocked("run")) return;
+  lastUsedSwitch = "run";
+  setRunning(!running);
+});
 elements.reset.addEventListener("click", () => startLevel("001"));
 elements.replayLevel.addEventListener("click", () => startLevel(sessionLevelId));
 elements.defeatRetry.addEventListener("click", () => startLevel(sessionLevelId));
@@ -1985,7 +2080,11 @@ elements.sensorControls.addEventListener("pointerdown", (event) => {
   if (!event.target.closest("button")) elements.sensorControls.focus({ preventScroll: true });
 });
 elements.sensorControls.addEventListener("keydown", handleSensorKeydown);
-elements.scanToggle.addEventListener("click", () => setScanEnabled(!scanEnabled));
+elements.scanToggle.addEventListener("click", () => {
+  if (isEmpSwitchLocked("scan")) return;
+  lastUsedSwitch = "scan";
+  setScanEnabled(!scanEnabled);
+});
 document.querySelectorAll(".level-card").forEach((card) => {
   card.addEventListener("click", () => startLevel(card.dataset.level));
 });
