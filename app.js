@@ -74,29 +74,39 @@ const levels = {
   "003": {
     name: "EMP Overload",
     experimentTag: "EXPERIMENT 003 · EMP OVERLOAD",
-    experimentIntro: "Enter the overload chamber: track the reactor's redline and lock three signatures through unstable electromagnetic surges.",
+    experimentIntro: "Track five shifting heat signatures across three scan channels, match the rapid pulse sequence, and survive the reactor's EMP surges.",
     arrayLabel: "EMP ARRAY / CHANNEL 03",
     chamberLabel: "LEVEL 03 / EMP OVERLOAD",
     chamberTitle: "EMP overload",
-    chamberDetail: "REACTOR CORE · HIGH-FIELD VACUUM",
-    canvasDescription: "EMP overload chamber with a glowing red-orange reactor, electric-blue discharges, and advanced vacuum tubes",
-    controlsDescription: "Interactive bolometer sensor. Move the mouse or use WASD and arrow keys to aim. Press Space to toggle the scanning beam.",
-    sensorHint: "MOUSE / WASD · FREE AIM",
-    rhythmDescription: "Advanced scanning pulse timing window",
+    chamberDetail: "3 CHANNELS · 5 MOVING TARGETS · RAPID PATTERN",
+    canvasDescription: "EMP overload chamber with a glowing reactor, three scanning lanes, moving heat targets, electric-blue discharges, and advanced vacuum tubes",
+    controlsDescription: "Interactive bolometer sensor. Move the mouse or use Up and Down to switch between three scanning lanes, and Left or Right to aim. Press Space to toggle the scanning beam.",
+    sensorHint: "MOUSE · ↑↓ CHANNEL · ←→ AIM",
+    rhythmDescription: "Rapid three-channel scanning pulse sequence",
     drive: 91,
     irradiance: 83,
     material: "nichrome",
+    laneYs: [76, 119, 162],
+    lanePattern: [0, 2, 1, 2, 0, 1],
+    laneTolerance: 12,
+    movingTargets: true,
+    targetMinX: 368,
+    targetMaxX: 654,
+    targetMoveInterval: { min: 0.8, max: 1.5 },
+    targetMoveSpeed: { min: 74, max: 118 },
     empPulseInterval: 15,
     empWarningDuration: 3,
     empLockDuration: 4,
-    beatDuration: 1400,
-    hitWindow: 0.12,
+    beatDuration: 820,
+    hitWindow: 0.13,
     lockBeats: 3,
-    accuracy: { perfect: 8, great: 18, good: 34 },
+    accuracy: { perfect: 7, great: 16, good: 28 },
     sources: [
-      { x: 425, y: 107, gateId: "gate-a" },
-      { x: 545, y: 107, gateId: null },
-      { x: 640, y: 107, gateId: "gate-b" }
+      { x: 405, y: 76 },
+      { x: 570, y: 76 },
+      { x: 480, y: 119 },
+      { x: 410, y: 162 },
+      { x: 610, y: 162 }
     ]
   }
 };
@@ -225,8 +235,15 @@ const labParticles = Array.from({ length: 34 }, () => ({
   phase: Math.random() * Math.PI * 2
 }));
 function createHeatSources(levelId) {
-  return levels[levelId].sources.map((source) => ({
+  const level = levels[levelId];
+  return level.sources.map((source) => ({
     ...source,
+    ...(level.movingTargets ? {
+      moveTargetX: source.x,
+      moveSpeed: level.targetMoveSpeed.min
+        + Math.random() * (level.targetMoveSpeed.max - level.targetMoveSpeed.min),
+      moveTimer: 0.6 + Math.random() * 0.5
+    } : {}),
     detected: false,
     lockHits: 0,
     accuracyBonus: 0,
@@ -297,7 +314,7 @@ function updateLevelUnlockState() {
   elements.level3Card.disabled = !level3Unlocked;
   elements.level3Meta.textContent = level3Unlocked ? "HIGH-FIELD" : "LOCKED";
   elements.level3Description.textContent = level3Unlocked
-    ? "Redline reactor, electric arcs, and precision scanning."
+    ? "Three scan channels, shifting targets, and EMP pulses."
     : "Complete Thermal Drift to unlock.";
   elements.level3Card.setAttribute("aria-label", level3Unlocked
     ? "Level 3, EMP Overload, unlocked"
@@ -485,7 +502,7 @@ function updateGameHud() {
   const materialCode = selectedMaterial === "nichrome" ? "NiCr" : selectedMaterial === "platinum" ? "Pt" : "W";
   elements.hudSensorMaterial.textContent = `${selectedMaterial.toUpperCase()} · ${materialCode}`;
   elements.schematicMaterial.textContent = `${materialCode} / 0.02 mm`;
-  elements.schematicChamber.textContent = `${levels[sessionLevelId].laneYs ? "DUAL ARRAY" : "VACUUM CELL"} · 1.2 × 10⁻³ Pa`;
+  elements.schematicChamber.textContent = `${rhythm.movingTargets ? "EMP MULTI-CHANNEL" : rhythm.laneYs ? "DUAL ARRAY" : "VACUUM CELL"} · 1.2 × 10⁻³ Pa`;
   elements.hudScore.textContent = String(score).padStart(4, "0");
   elements.hudTimer.textContent = `${minutes}:${seconds}`;
   elements.hudSourceCount.innerHTML = `${detectedCount} <span>/ ${heatSources.length}</span>`;
@@ -510,6 +527,8 @@ function updateGameHud() {
   elements.targetProgressFill.style.width = `${lockHits / requiredHits * 100}%`;
   elements.missionProgressDetail.textContent = gates.length
     ? `SHUTTERS ${clearedGates}/${gates.length} CLEARED · ${openGates} OPEN`
+    : rhythm.movingTargets
+      ? `${rhythm.laneYs.length} LANES · ${heatSources.length} MOVING TARGETS`
     : rhythm.laneYs
       ? rhythm.lanePattern
         ? `A/B PATTERN · ${heatSources.length} SOURCES`
@@ -588,7 +607,7 @@ function distanceToSegment(point, end) {
 }
 
 function processGlassAnodeCollision(timestamp, rhythm) {
-  if (!rhythm.laneYs) return false;
+  if (!rhythm.laneYs || !rhythm.anodeInitialTemperature) return false;
 
   const anode = getMovingAnodePosition(timestamp, activeLaneIndex);
   const beamTarget = getBeamStopPoint(getBeamTarget(timestamp));
@@ -793,6 +812,7 @@ function updateGameState() {
   if (scanEnabled) sensorEnergy = Math.max(0, sensorEnergy - elapsed * 0.42);
   else sensorEnergy = Math.min(100, sensorEnergy + elapsed * 1.4);
 
+  updateMovingHeatTargets(elapsed);
   updateEmpSystem(elapsed);
   if (updateAnodeTemperatures(elapsed)) return;
 
@@ -831,6 +851,26 @@ function updateEmpSystem(elapsed) {
   updateEmpStatus();
 }
 
+function updateMovingHeatTargets(elapsed) {
+  const level = levels[sessionLevelId];
+  if (!level.movingTargets) return;
+
+  heatSources.forEach((source) => {
+    if (source.detected) return;
+    source.moveTimer -= elapsed;
+    if (source.moveTimer <= 0) {
+      source.moveTargetX = level.targetMinX + Math.random() * (level.targetMaxX - level.targetMinX);
+      source.moveSpeed = level.targetMoveSpeed.min
+        + Math.random() * (level.targetMoveSpeed.max - level.targetMoveSpeed.min);
+      source.moveTimer = level.targetMoveInterval.min
+        + Math.random() * (level.targetMoveInterval.max - level.targetMoveInterval.min);
+    }
+
+    const distance = source.moveTargetX - source.x;
+    source.x += Math.sign(distance) * Math.min(Math.abs(distance), source.moveSpeed * elapsed);
+  });
+}
+
 function startLevel(levelId) {
   const level = levels[levelId];
   if (!level) {
@@ -861,7 +901,7 @@ function startLevel(levelId) {
   lastUsedSwitch = "scan";
   levelCompleted = false;
   levelFailed = false;
-  anodeTemperatures = level.laneYs ? level.laneYs.map(() => level.anodeInitialTemperature) : [];
+  anodeTemperatures = level.anodeInitialTemperature ? level.laneYs.map(() => level.anodeInitialTemperature) : [];
   levelStartedAt = performance.now();
   sensorAim.x = level.laneTolerance ? heatSources[0].x : 760;
   sensorAim.y = level.laneTolerance ? heatSources[0].y : 52;
@@ -952,7 +992,7 @@ function switchScanLane(laneIndex) {
   activeLaneIndex = laneIndex;
   sensorAim.y = laneYs[laneIndex];
   const laneLabel = String.fromCharCode(65 + laneIndex);
-  elements.gameAnnouncement.textContent = `Lane ${laneLabel} selected. Match the alternating lane pulse.`;
+  elements.gameAnnouncement.textContent = `Lane ${laneLabel} selected. Match the pulse sequence.`;
   updateAimReadout();
   updateGameHud();
   drawLaboratory(performance.now());
@@ -970,9 +1010,11 @@ function handleSensorKeydown(event) {
     return;
   }
 
-  if (levels[sessionLevelId].laneYs && ["arrowup", "w", "arrowdown", "s"].includes(key)) {
+  const laneYs = levels[sessionLevelId].laneYs;
+  if (laneYs && ["arrowup", "w", "arrowdown", "s"].includes(key)) {
     event.preventDefault();
-    switchScanLane(["arrowup", "w"].includes(key) ? 0 : 1);
+    const direction = ["arrowup", "w"].includes(key) ? -1 : 1;
+    switchScanLane((activeLaneIndex + direction + laneYs.length) % laneYs.length);
     return;
   }
 
@@ -1214,16 +1256,20 @@ function drawRhythmEffects(timestamp) {
   labContext.save();
   if (rhythm.laneYs) {
     const scheduledLane = getScheduledLaneIndex(rhythm);
+    const lanePulseColor = empOverloadMode ? "82, 183, 255" : "198, 204, 255";
+    const laneIdleColor = empOverloadMode ? "75, 133, 198" : "148, 172, 255";
+    const laneScheduledShadow = empOverloadMode ? "#69bdff" : "#bec5ff";
+    const laneIdleShadow = empOverloadMode ? "#3379c9" : "#778aff";
     rhythm.laneYs.forEach((laneY, index) => {
       const isScheduledLane = index === scheduledLane;
       const lanePhase = isScheduledLane ? phase : (phase + 0.42) % 1;
       labContext.beginPath();
       labContext.arc(506, laneY, 5 + lanePhase * (isScheduledLane ? 21 : 14), 0, Math.PI * 2);
       labContext.strokeStyle = isScheduledLane
-        ? `rgba(198, 204, 255, ${0.62 * (1 - lanePhase)})`
-        : `rgba(148, 172, 255, ${0.2 * (1 - lanePhase)})`;
+        ? `rgba(${lanePulseColor}, ${0.62 * (1 - lanePhase)})`
+        : `rgba(${laneIdleColor}, ${0.2 * (1 - lanePhase)})`;
       labContext.lineWidth = isScheduledLane ? 1.7 : 1;
-      labContext.shadowColor = isScheduledLane ? "#bec5ff" : "#778aff";
+      labContext.shadowColor = isScheduledLane ? laneScheduledShadow : laneIdleShadow;
       labContext.shadowBlur = isScheduledLane ? 12 : 5;
       labContext.stroke();
     });
@@ -1481,6 +1527,35 @@ function drawAdvancedVacuumTube(x, y, timestamp, phase) {
   labContext.restore();
 }
 
+function drawEmpScanLanes(timestamp) {
+  const rhythm = levels[sessionLevelId];
+  const scheduledLane = getScheduledLaneIndex(rhythm);
+
+  rhythm.laneYs.forEach((laneY, index) => {
+    const isActive = index === activeLaneIndex;
+    const isScheduled = index === scheduledLane;
+    const shimmer = 0.22 + (Math.sin(timestamp / 320 + index) + 1) * 0.08;
+    labContext.save();
+    labContext.setLineDash([5, 7]);
+    labContext.strokeStyle = isScheduled
+      ? `rgba(113, 195, 255, ${0.38 + shimmer})`
+      : `rgba(74, 135, 211, ${shimmer + (isActive ? 0.18 : 0)})`;
+    labContext.lineWidth = isActive ? 1.4 : 1;
+    labContext.shadowColor = isScheduled ? "#58b7ff" : "#3379c9";
+    labContext.shadowBlur = isScheduled ? 9 : 4;
+    labContext.beginPath();
+    labContext.moveTo(366, laneY);
+    labContext.lineTo(654, laneY);
+    labContext.stroke();
+    labContext.setLineDash([]);
+    labContext.fillStyle = isActive ? "#c5eaff" : isScheduled ? "#87caff" : "#658dbd";
+    labContext.font = "6px monospace";
+    labContext.textAlign = "left";
+    labContext.fillText(`${isActive ? "ACTIVE" : "CHANNEL"} · ${String.fromCharCode(65 + index)}`, 672, laneY + 3);
+    labContext.restore();
+  });
+}
+
 function drawEmpOverloadChamber(driveFraction, timestamp) {
   const pulseWarning = empPulseCountdown > 0
     && empPulseCountdown <= levels["003"].empWarningDuration;
@@ -1697,7 +1772,10 @@ function drawLaboratory(timestamp = 0) {
   labContext.fillStyle = equipmentShadow;
   labContext.fillRect(292, dualLaneMode ? 185 : 135, 440, dualLaneMode ? 45 : 95);
 
-  if (dualLaneMode) {
+  if (empOverloadMode) {
+    drawEmpOverloadChamber(driveFraction, timestamp);
+    if (dualLaneMode) drawEmpScanLanes(timestamp);
+  } else if (dualLaneMode) {
     drawDualLaneChambers(driveFraction, timestamp);
     levels[sessionLevelId].laneYs.forEach((laneY, index) => {
       const isSelectedLane = index === activeLaneIndex;
@@ -1706,8 +1784,6 @@ function drawLaboratory(timestamp = 0) {
       labContext.textAlign = "left";
       labContext.fillText(`${isSelectedLane ? "ACTIVE" : "STANDBY"} · ${String.fromCharCode(65 + index)}`, 689, laneY + 3);
     });
-  } else if (empOverloadMode) {
-    drawEmpOverloadChamber(driveFraction, timestamp);
   } else {
     labContext.save();
     labContext.shadowColor = "rgba(79, 218, 201, 0.19)";
@@ -1762,7 +1838,7 @@ function drawLaboratory(timestamp = 0) {
 
   drawScanGates();
   drawHeatSources(timestamp);
-  if (dualLaneMode) drawMovingAnodes(timestamp);
+  if (levels[sessionLevelId].anodeInitialTemperature) drawMovingAnodes(timestamp);
 
   const beamGradient = labContext.createLinearGradient(506, 107, beamTargetX, beamTargetY);
   beamGradient.addColorStop(0, empOverloadMode ? "rgba(99, 173, 255, 0.18)"
