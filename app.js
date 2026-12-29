@@ -17,7 +17,11 @@ const levels = {
     hitWindow: 0.2,
     lockBeats: 2,
     laneTolerance: 14,
-    accuracy: { perfect: 14, great: 30, good: 55 }
+    accuracy: { perfect: 14, great: 30, good: 55 },
+    gates: [
+      { id: "gate-a", x: 465, phaseOffset: 2, reward: 100, cleared: false },
+      { id: "gate-b", x: 590, phaseOffset: 0, reward: 100, cleared: false }
+    ]
   },
   "002": {
     name: "Thermal Drift",
@@ -82,6 +86,11 @@ const elements = {
   rhythmMarker: document.querySelector("#rhythm-marker"),
   rhythmStatus: document.querySelector("#rhythm-status"),
   accuracyFeedback: document.querySelector("#accuracy-feedback"),
+  targetProgressLabel: document.querySelector("#target-progress-label"),
+  targetProgressCount: document.querySelector("#target-progress-count"),
+  targetProgressMeter: document.querySelector("#target-progress-meter"),
+  targetProgressFill: document.querySelector("#target-progress-fill"),
+  gateClearance: document.querySelector("#gate-clearance"),
   chart: document.querySelector("#response-chart"),
   labCanvas: document.querySelector("#lab-canvas"),
   drive: document.querySelector("#drive"),
@@ -109,9 +118,9 @@ const labParticles = Array.from({ length: 34 }, () => ({
   phase: Math.random() * Math.PI * 2
 }));
 const heatSources = [
-  { x: 425, y: 107, detected: false, lockHits: 0, accuracyBonus: 0, detectedAt: 0 },
-  { x: 545, y: 107, detected: false, lockHits: 0, accuracyBonus: 0, detectedAt: 0 },
-  { x: 640, y: 107, detected: false, lockHits: 0, accuracyBonus: 0, detectedAt: 0 }
+  { x: 425, y: 107, gateId: "gate-a", detected: false, lockHits: 0, accuracyBonus: 0, detectedReward: 0, detectedAt: 0 },
+  { x: 545, y: 107, gateId: null, detected: false, lockHits: 0, accuracyBonus: 0, detectedReward: 0, detectedAt: 0 },
+  { x: 640, y: 107, gateId: "gate-b", detected: false, lockHits: 0, accuracyBonus: 0, detectedReward: 0, detectedAt: 0 }
 ];
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let running = false;
@@ -144,6 +153,23 @@ function updateGameHud() {
   const seconds = String(Math.floor(elapsedSeconds % 60)).padStart(2, "0");
   const detectedCount = heatSources.filter((source) => source.detected).length;
   const displayedEnergy = Math.ceil(sensorEnergy);
+  const requiredHits = levels[sessionLevelId].lockBeats;
+  const rhythm = levels[sessionLevelId];
+  const focusedSource = heatSources
+    .filter((source) => !source.detected)
+    .map((source) => {
+      const deltaX = Math.abs(sensorAim.x - source.x);
+      const deltaY = Math.abs(sensorAim.y - source.y);
+      const distance = rhythm.laneTolerance
+        ? deltaY > rhythm.laneTolerance ? Infinity : deltaX
+        : Math.hypot(deltaX, deltaY);
+      return { source, distance };
+    })
+    .sort((first, second) => first.distance - second.distance)[0];
+  const lockHits = focusedSource && focusedSource.distance <= 70 ? focusedSource.source.lockHits : 0;
+  const gates = levels[sessionLevelId].gates || [];
+  const clearedGates = gates.filter((gate) => gate.cleared).length;
+  const openGates = gates.filter((gate) => isGateOpen(gate)).length;
 
   elements.hudLevel.textContent = String(Number(sessionLevelId)).padStart(2, "0");
   elements.hudLevelName.textContent = levels[sessionLevelId].name.toUpperCase();
@@ -160,6 +186,38 @@ function updateGameHud() {
   elements.hudScanStatus.textContent = scanEnabled ? "ACTIVE" : "STANDBY";
   elements.hudScanDetail.textContent = scanEnabled ? "SWEEPING" : "SCAN PAUSED";
   elements.hudScanCell.classList.toggle("is-active", scanEnabled);
+  elements.targetProgressLabel.textContent = lockHits ? "DETECTION LOCK" : "ACQUIRE SIGNAL";
+  elements.targetProgressCount.textContent = `${lockHits} / ${requiredHits}`;
+  elements.targetProgressMeter.setAttribute("aria-valuemax", String(requiredHits));
+  elements.targetProgressMeter.setAttribute("aria-valuenow", String(lockHits));
+  elements.targetProgressFill.style.width = `${lockHits / requiredHits * 100}%`;
+  elements.gateClearance.textContent = gates.length
+    ? `SHUTTERS ${clearedGates}/${gates.length} CLEARED · ${openGates} OPEN`
+    : "NO SHUTTERS IN THIS RUN";
+}
+
+function isGateOpen(gate, beatIndex = Math.floor(rhythmElapsed / levels[sessionLevelId].beatDuration)) {
+  return (beatIndex + gate.phaseOffset) % 3 < 2;
+}
+
+function getBeamStopPoint(target) {
+  const gates = levels[sessionLevelId].gates || [];
+  const beatIndex = Math.floor(rhythmElapsed / levels[sessionLevelId].beatDuration);
+  const direction = Math.sign(target.x - 506);
+  const blocker = gates
+    .filter((gate) => !isGateOpen(gate, beatIndex)
+      && Math.sign(gate.x - 506) === direction
+      && Math.abs(gate.x - 506) < Math.abs(target.x - 506))
+    .sort((first, second) => Math.abs(first.x - 506) - Math.abs(second.x - 506))[0];
+  if (!blocker || target.x === 506) return target;
+
+  const y = 107 + (target.y - 107) * (blocker.x - 506) / (target.x - 506);
+  return y >= 97 && y <= 117 ? { x: blocker.x, y } : target;
+}
+
+function getGateForSource(source) {
+  const gates = levels[sessionLevelId].gates || [];
+  return gates.find((gate) => gate.id === source.gateId);
 }
 
 function getBeamTarget(timestamp) {
@@ -249,6 +307,15 @@ function processRhythmPulse(timestamp) {
     return;
   }
 
+  const gate = getGateForSource(target.source);
+  const beatIndex = Math.floor(rhythmElapsed / rhythm.beatDuration);
+  if (gate && !isGateOpen(gate, beatIndex)) {
+    setAccuracyFeedback("BLOCKED", "SHUTTER CLOSED · WAIT FOR GREEN");
+    lastAccuracyEvent = { x: gate.x, y: target.source.y, label: "BLOCKED", at: timestamp };
+    drawLaboratory(timestamp);
+    return;
+  }
+
   heatSources.forEach((source) => {
     if (source !== target.source && !source.detected) source.lockHits = 0;
   });
@@ -262,14 +329,17 @@ function processRhythmPulse(timestamp) {
   if (lockHits >= requiredHits) {
     target.source.detected = true;
     target.source.detectedAt = timestamp;
-    const reward = 250 + target.source.accuracyBonus;
+    if (gate) gate.cleared = true;
+    const gateReward = gate ? gate.reward : 0;
+    const reward = 250 + target.source.accuracyBonus + gateReward;
+    target.source.detectedReward = reward;
     score += reward;
     const detectedCount = heatSources.filter((source) => source.detected).length;
     setAccuracyFeedback(rating, `${rating} · +${reward}`);
     elements.gameAnnouncement.textContent =
-      `${rating} scan lock. Heat source detected. ${reward} points awarded. ${detectedCount} of ${heatSources.length} sources found.`;
+      `${rating} scan lock. Heat source detected. ${reward} points awarded${gateReward ? `, including ${gateReward} shutter-clearance bonus` : ""}. ${detectedCount} of ${heatSources.length} sources found.`;
     lastAccuracyEvent = { x: target.source.x, y: target.source.y, label: `+${reward}`, at: timestamp };
-    if (detectedCount === heatSources.length) completeLevel();
+    if (detectedCount === heatSources.length && (levels[sessionLevelId].gates || []).every((item) => item.cleared)) completeLevel();
   }
 
   drawLaboratory(timestamp);
@@ -277,9 +347,13 @@ function processRhythmPulse(timestamp) {
 
 function completeLevel() {
   if (levelCompleted) return;
+  if (!heatSources.every((source) => source.detected)
+    || !(levels[sessionLevelId].gates || []).every((gate) => gate.cleared)) return;
   levelCompleted = true;
-  elements.gameAnnouncement.textContent = `Level complete. Final score ${score}. All heat sources detected.`;
-  elements.missionReward.textContent = `ALL ${heatSources.length} HEAT SOURCES DETECTED · ${score} DATA`;
+  const gates = levels[sessionLevelId].gates || [];
+  const clearance = gates.length ? ` · ${gates.length}/${gates.length} SHUTTERS CLEARED` : "";
+  elements.gameAnnouncement.textContent = `Level complete. Final score ${score}. All heat sources detected${gates.length ? " and both shutters cleared" : ""}.`;
+  elements.missionReward.textContent = `ALL ${heatSources.length} HEAT SOURCES${clearance} · ${score} DATA`;
   elements.missionComplete.hidden = false;
   setRunning(false);
   elements.runToggle.disabled = true;
@@ -333,17 +407,21 @@ function startLevel(levelId) {
   score = 0;
   sensorEnergy = 100;
   levelCompleted = false;
-  sensorAim.x = 760;
-  sensorAim.y = 52;
+  sensorAim.x = level.laneTolerance ? heatSources[0].x : 760;
+  sensorAim.y = level.laneTolerance ? heatSources[0].y : 52;
   sensorAngle = 0;
+  (level.gates || []).forEach((gate) => {
+    gate.cleared = false;
+  });
   heatSources.forEach((source) => {
     source.detected = false;
     source.lockHits = 0;
     source.accuracyBonus = 0;
+    source.detectedReward = 0;
     source.detectedAt = 0;
   });
   lastAccuracyEvent = null;
-  elements.missionReward.textContent = `ALL ${heatSources.length} HEAT SOURCES DETECTED`;
+  elements.missionReward.textContent = `DETECT ALL ${heatSources.length} SOURCES AND CLEAR EVERY SHUTTER`;
   setAccuracyFeedback("SYNC", "AIM FOR THE PULSE");
   elements.gameAnnouncement.textContent = "";
   elements.missionComplete.hidden = true;
@@ -513,6 +591,49 @@ function roundedRect(context, x, y, width, height, radius) {
   context.closePath();
 }
 
+function drawScanGates() {
+  const gates = levels[sessionLevelId].gates || [];
+  const beatIndex = Math.floor(rhythmElapsed / levels[sessionLevelId].beatDuration);
+  gates.forEach((gate, index) => {
+    const open = isGateOpen(gate, beatIndex);
+    const accent = gate.cleared ? "#83f3cb" : open ? "#79eac5" : "#ffb56e";
+    labContext.save();
+    labContext.lineWidth = 2;
+    labContext.strokeStyle = "rgba(181, 204, 194, 0.74)";
+    labContext.fillStyle = "#263738";
+    [-7, 3].forEach((offset) => {
+      roundedRect(labContext, gate.x + offset, 97, 4, 20, 1);
+      labContext.fill();
+      labContext.stroke();
+    });
+    labContext.shadowColor = accent;
+    labContext.shadowBlur = open ? 9 : 12;
+    labContext.strokeStyle = accent;
+    labContext.lineWidth = open ? 2 : 3;
+    labContext.beginPath();
+    if (open) {
+      labContext.moveTo(gate.x - 7, 99);
+      labContext.lineTo(gate.x + 7, 99);
+      labContext.moveTo(gate.x - 7, 115);
+      labContext.lineTo(gate.x + 7, 115);
+    } else {
+      labContext.moveTo(gate.x - 7, 107);
+      labContext.lineTo(gate.x + 7, 107);
+    }
+    labContext.stroke();
+    labContext.fillStyle = accent;
+    labContext.beginPath();
+    labContext.arc(gate.x, 89, 2, 0, Math.PI * 2);
+    labContext.fill();
+    labContext.shadowBlur = 0;
+    labContext.fillStyle = gate.cleared ? "#a8f8db" : "#a1b9ae";
+    labContext.font = "6px monospace";
+    labContext.textAlign = "center";
+    labContext.fillText(`SHUTTER ${String.fromCharCode(65 + index)} · ${gate.cleared ? "CLEAR" : open ? "OPEN" : "CLOSED"}`, gate.x, 82);
+    labContext.restore();
+  });
+}
+
 function drawHeatSources(timestamp) {
   heatSources.forEach((source, index) => {
     if (!source.detected && source.lockHits === 0) return;
@@ -557,7 +678,7 @@ function drawHeatSources(timestamp) {
         labContext.font = "bold 17px monospace";
         labContext.shadowColor = "#68ffcf";
         labContext.shadowBlur = 9;
-        labContext.fillText(`+${250 + source.accuracyBonus}`, source.x + 10, source.y - 12 - age / 1250 * 16);
+        labContext.fillText(`+${source.detectedReward}`, source.x + 10, source.y - 12 - age / 1250 * 16);
       }
     } else {
       labContext.beginPath();
@@ -602,7 +723,7 @@ function drawLaboratory(timestamp = 0) {
   const bounds = elements.labCanvas.getBoundingClientRect();
   if (!bounds.width || !bounds.height) return;
   const driveFraction = Number(elements.drive.value) / 100;
-  const beamTarget = getBeamTarget(timestamp);
+  const beamTarget = getBeamStopPoint(getBeamTarget(timestamp));
   const beamTargetX = beamTarget.x;
   const beamTargetY = beamTarget.y;
   const targetAngle = Math.atan2(beamTargetY - 107, beamTargetX - 506);
@@ -711,6 +832,7 @@ function drawLaboratory(timestamp = 0) {
   });
   labContext.restore();
 
+  drawScanGates();
   drawHeatSources(timestamp);
 
   const beamGradient = labContext.createLinearGradient(506, 107, beamTargetX, beamTargetY);

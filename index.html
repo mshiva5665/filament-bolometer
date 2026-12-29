@@ -72,7 +72,7 @@
           </div>
           <div class="level-list">
             <button class="level-card" type="button" data-level="001">
-              <span class="level-number">01</span><span class="level-copy"><strong>FILAMENT BASICS</strong><small>Three hidden signatures. One guided scan lane.</small></span><span class="level-meta">BEGINNER</span><span class="level-arrow">↗</span>
+              <span class="level-number">01</span><span class="level-copy"><strong>FILAMENT BASICS</strong><small>Three hidden signatures. Two timed shutters.</small></span><span class="level-meta">BEGINNER</span><span class="level-arrow">↗</span>
             </button>
             <button class="level-card" type="button" data-level="002">
               <span class="level-number">02</span><span class="level-copy"><strong>THERMAL DRIFT</strong><small>Track an unstable radiation source.</small></span><span class="level-meta">SPECTRAL ANALYSIS</span><span class="level-arrow">↗</span>
@@ -93,7 +93,7 @@
           <div class="instruction-grid">
             <article><span>01</span><h3>Choose a run</h3><p>Select a level or start with Filament Basics to load a beginner detector preset.</p></article>
             <article><span>02</span><h3>Tune the detector</h3><p>Adjust drive current and incident power to change temperature and resistance.</p></article>
-            <article><span>03</span><h3>Follow the rhythm</h3><p>Move along the single target lane. Hold on each hidden source through two slow, forgiving beat windows to lock it.</p></article>
+            <article><span>03</span><h3>Clear and collect</h3><p>Lock all three hidden signatures for two beats each. Pass the two shutters while their indicators are green to complete the run.</p></article>
           </div>
           <button class="menu-back-button" id="back-from-instructions" type="button">← <span>BACK TO MAIN MENU</span></button>
         </section>
@@ -173,7 +173,7 @@
             </div>
             <span class="experiment-icon" aria-hidden="true">◉</span>
           </div>
-          <p class="panel-intro">A calm guided calibration. Sweep one target lane and follow the pulse to reveal three hidden heat signatures.</p>
+          <p class="panel-intro">A calm guided calibration. Lock all three hidden signatures and catch the two shutters on green beats.</p>
 
           <div class="control-section">
             <div class="section-label"><span>01</span> DETECTOR SETUP</div>
@@ -222,11 +222,11 @@
           </div>
 
           <section class="lab-environment" id="sensor-controls" aria-label="Interactive bolometer sensor. Move the mouse or use WASD and arrow keys to aim. Press Space to toggle the scanning beam." aria-describedby="sensor-help" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight W A S D Space" tabindex="0">
-            <canvas id="lab-canvas" role="img" aria-label="Glowing tungsten filament inside a glass vacuum chamber with floating particles"></canvas>
+            <canvas id="lab-canvas" role="img" aria-label="Glowing tungsten filament and timed scan shutters inside a glass vacuum chamber"></canvas>
             <div class="lab-caption">
               <p class="eyebrow">LEVEL 01 <span>/</span> GUIDED CALIBRATION</p>
               <h3>Filament basics</h3>
-              <span class="lab-caption-detail">ONE TARGET LANE · THREE SIGNATURES</span>
+              <span class="lab-caption-detail">ONE LANE · 3 SOURCES · 2 SHUTTERS</span>
             </div>
             <div class="pressure-tag"><span class="pressure-dot"></span> 1.2 × 10⁻³ Pa <span class="pressure-divider">/</span> HIGH VACUUM</div>
             <div class="aim-reticle" id="aim-reticle" aria-hidden="true"><span></span></div>
@@ -249,6 +249,12 @@
             <div class="scene-corner scene-corner-tl"></div>
             <div class="scene-corner scene-corner-br"></div>
           </section>
+
+          <div class="target-progress" aria-label="Current target detection progress">
+            <div class="target-progress-head"><span id="target-progress-label">DETECTION LOCK</span><strong id="target-progress-count">0 / 2</strong></div>
+            <span class="target-progress-meter" id="target-progress-meter" role="progressbar" aria-label="Current target lock progress" aria-valuemin="0" aria-valuemax="2" aria-valuenow="0"><span id="target-progress-fill"></span></span>
+            <small id="gate-clearance">SHUTTERS 0 / 2 CLEARED</small>
+          </div>
 
           <div class="readouts">
             <article class="readout-card primary-readout">

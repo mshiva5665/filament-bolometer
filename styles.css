@@ -230,6 +230,12 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .lab-environment:focus-visible { outline: 2px solid #70cbb8; outline-offset: 3px; }
 .lab-environment::after { position: absolute; inset: 0; background: linear-gradient(90deg, #0b1118ee 0%, #0b1118bb 22%, transparent 46%, transparent 78%, #0b111866 100%); content: ""; pointer-events: none; }
 #lab-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.target-progress { min-height: 36px; display: grid; grid-template-columns: 132px minmax(80px, 1fr) auto; align-items: center; gap: 12px; margin: -2px 0 14px; padding: 7px 11px; border: 1px solid #25343a; border-radius: 2px; background: linear-gradient(100deg, #10181b, #0e1519); }
+.target-progress-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #77948d; font: 7px var(--mono); letter-spacing: .08em; white-space: nowrap; }
+.target-progress-head strong { color: #c7e7d8; font-weight: 500; }
+.target-progress-meter { height: 5px; overflow: hidden; border: 1px solid #38514d; background: #080f12; }
+.target-progress-meter > span { width: 0; height: 100%; display: block; background: linear-gradient(90deg, #5dc9a6, #b7f8c8); box-shadow: 0 0 8px #79efc2a8; transition: width .25s ease-out; }
+.target-progress > small { color: #83a79a; font: 7px var(--mono); letter-spacing: .045em; white-space: nowrap; }
 .lab-caption { position: absolute; z-index: 1; top: 28px; left: 25px; pointer-events: none; }
 .lab-caption .eyebrow { color: #8ba4a6; }
 .lab-caption .eyebrow span { padding: 0 4px; color: #4c7774; }
@@ -262,6 +268,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .accuracy-feedback[data-rating="GOOD"] { color: #a7ddff; text-shadow: 0 0 8px #87cfff44; }
 .accuracy-feedback[data-rating="MISS"] { color: #ffad91; }
 .accuracy-feedback[data-rating="SCAN OFF"] { color: #d5ae78; }
+.accuracy-feedback[data-rating="BLOCKED"] { color: #ffc17d; text-shadow: 0 0 8px #ffad5544; }
 .scan-toggle { min-width: 108px; height: 25px; position: absolute; z-index: 3; right: 13px; bottom: 7px; padding: 0 8px; display: flex; align-items: center; gap: 6px; border: 1px solid #71c5b16b; border-radius: 2px; background: #091414e8; color: #a4cfc4; font: 7px var(--mono); letter-spacing: .06em; cursor: pointer; transition: color .2s, border-color .2s, box-shadow .2s; }
 .scan-toggle:hover, .scan-toggle:focus-visible { border-color: #92f5df; outline: none; color: #defff5; box-shadow: 0 0 12px #55d9bd36; }
 .scan-toggle:disabled, .run-button:disabled { opacity: .55; cursor: not-allowed; }
@@ -414,6 +421,8 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
   .instrument { padding: 25px 18px 18px; }
   .instrument-heading h2 { font-size: 20px; }
   .lab-environment { height: 150px; }
+  .target-progress { grid-template-columns: minmax(0, 1fr) minmax(70px, 1fr); gap: 7px 10px; margin-bottom: 12px; padding: 7px 9px; }
+  .target-progress > small { grid-column: 1 / -1; }
   .lab-caption { top: 25px; left: 17px; }
   .lab-caption h3 { font-size: 15px; }
   .pressure-tag { top: 9px; right: 10px; bottom: auto; padding: 6px; font-size: 7px; }
