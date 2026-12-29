@@ -74,14 +74,14 @@ const levels = {
   "003": {
     name: "EMP Overload",
     experimentTag: "EXPERIMENT 003 · EMP OVERLOAD",
-    experimentIntro: "Track five shifting heat signatures across three scan channels, match the rapid pulse sequence, and survive the reactor's EMP surges.",
+    experimentIntro: "Track five shifting heat signatures across three scan channels, manage your limited sensor reserve, avoid overheating moving anodes, and survive the reactor's EMP surges.",
     arrayLabel: "EMP ARRAY / CHANNEL 03",
     chamberLabel: "LEVEL 03 / EMP OVERLOAD",
     chamberTitle: "EMP overload",
-    chamberDetail: "3 CHANNELS · 5 MOVING TARGETS · RAPID PATTERN",
-    canvasDescription: "EMP overload chamber with a glowing reactor, three scanning lanes, moving heat targets, electric-blue discharges, and advanced vacuum tubes",
-    controlsDescription: "Interactive bolometer sensor. Move the mouse or use Up and Down to switch between three scanning lanes, and Left or Right to aim. Press Space to toggle the scanning beam.",
-    sensorHint: "MOUSE · ↑↓ CHANNEL · ←→ AIM",
+    chamberDetail: "3 CHANNELS · HOT ANODES · LIMITED RESERVE",
+    canvasDescription: "EMP overload chamber with a glowing reactor, three scanning lanes, moving heat targets and glass anodes, electric-blue discharges, and advanced vacuum tubes",
+    controlsDescription: "Interactive bolometer sensor. Move the mouse or use Up and Down to switch between three scanning lanes, and Left or Right to aim. Avoid moving glass anodes when hot. Scanning drains the limited sensor reserve; press Space to pause and recharge.",
+    sensorHint: "AIM · DODGE · PAUSE TO RECHARGE",
     rhythmDescription: "Rapid three-channel scanning pulse sequence",
     drive: 91,
     irradiance: 83,
@@ -90,6 +90,9 @@ const levels = {
     lanePattern: [0, 2, 1, 2, 0, 1],
     laneTolerance: 12,
     movingTargets: true,
+    sensorEnergyCapacity: 72,
+    sensorEnergyDrainRate: 1.8,
+    sensorEnergyRechargeRate: 1.1,
     targetMinX: 368,
     targetMaxX: 654,
     targetMoveInterval: { min: 0.8, max: 1.5 },
@@ -97,6 +100,10 @@ const levels = {
     empPulseInterval: 15,
     empWarningDuration: 3,
     empLockDuration: 4,
+    anodeInitialTemperature: 385,
+    anodeWarningTemperature: 465,
+    anodeCriticalTemperature: 525,
+    anodeFailureTemperature: 585,
     beatDuration: 820,
     hitWindow: 0.13,
     lockBeats: 3,
@@ -159,6 +166,7 @@ const elements = {
   anodeTelemetry: document.querySelector("#anode-telemetry"),
   anodeTemperatureA: document.querySelector("#anode-temperature-a"),
   anodeTemperatureB: document.querySelector("#anode-temperature-b"),
+  anodeTemperatureC: document.querySelector("#anode-temperature-c"),
   anodeWarning: document.querySelector("#anode-warning"),
   replayLevel: document.querySelector("#replay-level"),
   victoryScreen: document.querySelector("#victory-screen"),
@@ -314,7 +322,7 @@ function updateLevelUnlockState() {
   elements.level3Card.disabled = !level3Unlocked;
   elements.level3Meta.textContent = level3Unlocked ? "HIGH-FIELD" : "LOCKED";
   elements.level3Description.textContent = level3Unlocked
-    ? "Three scan channels, shifting targets, and EMP pulses."
+    ? "Shifting targets, hot anodes, EMP, limited reserve."
     : "Complete Thermal Drift to unlock.";
   elements.level3Card.setAttribute("aria-label", level3Unlocked
     ? "Level 3, EMP Overload, unlocked"
@@ -387,13 +395,20 @@ function updateAnodeTelemetry() {
     return;
   }
 
-  const temperatureElements = [elements.anodeTemperatureA, elements.anodeTemperatureB];
-  anodeTemperatures.forEach((temperature, index) => {
+  const temperatureElements = [
+    elements.anodeTemperatureA,
+    elements.anodeTemperatureB,
+    elements.anodeTemperatureC
+  ];
+  temperatureElements.forEach((temperatureElement, index) => {
+    const temperature = anodeTemperatures[index];
+    temperatureElement.hidden = temperature === undefined;
+    if (temperatureElement.hidden) return;
     const laneLabel = String.fromCharCode(65 + index);
     const thermalState = temperature >= rhythm.anodeCriticalTemperature ? "critical"
       : temperature >= rhythm.anodeWarningTemperature ? "warning" : "stable";
-    temperatureElements[index].textContent = `${laneLabel} · ${Math.round(temperature)} K`;
-    temperatureElements[index].dataset.state = thermalState;
+    temperatureElement.textContent = `${laneLabel} · ${Math.round(temperature)} K`;
+    temperatureElement.dataset.state = thermalState;
   });
 
   const hottestLane = anodeTemperatures.reduce((hottest, temperature, index) => (
@@ -806,11 +821,16 @@ function updateGameState() {
   const elapsed = Math.max(0, Math.min(0.1, (now - lastGameTick) / 1000));
   lastGameTick = now;
   if (elements.appShell.hidden || !running || levelCompleted || levelFailed) return;
+  const level = levels[sessionLevelId];
+  const energyCapacity = level.sensorEnergyCapacity || 100;
 
   elapsedSeconds += elapsed;
   rhythmElapsed += elapsed * 1000;
-  if (scanEnabled) sensorEnergy = Math.max(0, sensorEnergy - elapsed * 0.42);
-  else sensorEnergy = Math.min(100, sensorEnergy + elapsed * 1.4);
+  if (scanEnabled) {
+    sensorEnergy = Math.max(0, sensorEnergy - elapsed * (level.sensorEnergyDrainRate || 0.42));
+  } else {
+    sensorEnergy = Math.min(energyCapacity, sensorEnergy + elapsed * (level.sensorEnergyRechargeRate || 1.4));
+  }
 
   updateMovingHeatTargets(elapsed);
   updateEmpSystem(elapsed);
@@ -894,7 +914,7 @@ function startLevel(levelId) {
   lastBeatIndex = 0;
   score = 0;
   completionBonus = 0;
-  sensorEnergy = 100;
+  sensorEnergy = level.sensorEnergyCapacity || 100;
   empPulseCountdown = level.empPulseInterval || 0;
   empLockRemaining = 0;
   empLockedSwitch = null;
@@ -1386,13 +1406,14 @@ function drawDualLaneChambers(driveFraction, timestamp) {
 
 function drawMovingAnodes(timestamp) {
   const rhythm = levels[sessionLevelId];
+  const empOverloadMode = sessionLevelId === "003";
   rhythm.laneYs.forEach((laneY, index) => {
     const anode = getMovingAnodePosition(timestamp, index);
     const temperature = anodeTemperatures[index];
     const thermalState = temperature >= rhythm.anodeCriticalTemperature ? "critical"
       : temperature >= rhythm.anodeWarningTemperature ? "warning" : "stable";
     const glow = thermalState === "critical" ? "#ff625c"
-      : thermalState === "warning" ? "#ffad55" : "#a8c3ff";
+      : thermalState === "warning" ? "#ffad55" : empOverloadMode ? "#67baff" : "#a8c3ff";
     const heatPulse = thermalState === "stable" ? 0 : (Math.sin(timestamp / 145) + 1) * 0.5;
 
     labContext.save();
@@ -1401,14 +1422,15 @@ function drawMovingAnodes(timestamp) {
     labContext.shadowColor = glow;
     labContext.shadowBlur = 8 + heatPulse * 9;
     labContext.strokeStyle = thermalState === "stable"
-      ? "rgba(191, 207, 255, 0.82)"
+      ? empOverloadMode ? "rgba(151, 211, 255, 0.86)" : "rgba(191, 207, 255, 0.82)"
       : thermalState === "critical" ? `rgba(255, 113, 102, ${0.72 + heatPulse * 0.26})`
         : `rgba(255, 181, 112, ${0.72 + heatPulse * 0.26})`;
     labContext.lineWidth = 1.4;
     labContext.beginPath();
     labContext.arc(0, 0, anode.radius, 0, Math.PI * 2);
     labContext.stroke();
-    labContext.fillStyle = thermalState === "stable" ? "rgba(125, 151, 255, 0.24)"
+    labContext.fillStyle = thermalState === "stable"
+      ? empOverloadMode ? "rgba(65, 152, 255, 0.24)" : "rgba(125, 151, 255, 0.24)"
       : thermalState === "critical" ? `rgba(255, 78, 69, ${0.16 + heatPulse * 0.19})`
         : `rgba(255, 157, 74, ${0.15 + heatPulse * 0.17})`;
     labContext.fill();

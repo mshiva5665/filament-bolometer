@@ -321,7 +321,9 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .app-shell.is-emp-overload .target-progress-meter > span { background: linear-gradient(90deg, #ff6638, #62bcff); box-shadow: 0 0 8px #52aaffaa; }
 .target-progress > small { color: #83a79a; font: 7px var(--mono); letter-spacing: .045em; white-space: nowrap; }
 .anode-telemetry { min-height: 29px; margin: -7px 0 14px; padding: 5px 9px; display: flex; flex-wrap: wrap; align-items: center; gap: 7px 13px; border: 1px solid #393449; background: linear-gradient(100deg, #151521, #11141d); }
+.app-shell.is-emp-overload .anode-telemetry { border-color: #485a7d; background: linear-gradient(100deg, #171b29, #14151e); }
 .anode-telemetry-label { color: #918fa8; font: 7px var(--mono); letter-spacing: .09em; }
+.app-shell.is-emp-overload .anode-telemetry-label { color: #89bff0; }
 .anode-temperature { color: #aeb8d7; font: 7px var(--mono); letter-spacing: .04em; white-space: nowrap; }
 .anode-temperature[data-state="warning"] { color: #ffc27f; text-shadow: 0 0 8px #ffad5544; }
 .anode-temperature[data-state="critical"] { color: #ff918b; text-shadow: 0 0 9px #ff625c66; }
