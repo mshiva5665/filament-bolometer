@@ -248,6 +248,8 @@ const elements = {
   victoryClearanceScore: document.querySelector("#victory-clearance-score"),
   victoryClearanceLabel: document.querySelector("#victory-clearance-label"),
   victoryUnlockStatus: document.querySelector("#victory-unlock-status"),
+  victoryRecordStatus: document.querySelector("#victory-record-status"),
+  defeatRecordStatus: document.querySelector("#defeat-record-status"),
   victoryReplay: document.querySelector("#victory-replay"),
   victoryContinue: document.querySelector("#victory-continue"),
   victoryReplayLabel: document.querySelector("#victory-replay-label"),
@@ -255,6 +257,10 @@ const elements = {
   level2Card: document.querySelector("#level-002-card"),
   level2Meta: document.querySelector("#level-002-meta"),
   level2Description: document.querySelector("#level-002-description"),
+  level1Best: document.querySelector("#level-001-best"),
+  level2Best: document.querySelector("#level-002-best"),
+  level3Best: document.querySelector("#level-003-best"),
+  level4Best: document.querySelector("#level-004-best"),
   level3Card: document.querySelector("#level-003-card"),
   level3Meta: document.querySelector("#level-003-meta"),
   level3Description: document.querySelector("#level-003-description"),
@@ -354,6 +360,9 @@ let levelFailed = false;
 let level2Unlocked = false;
 let level3Unlocked = false;
 let level4Unlocked = false;
+let bestScores = {};
+let scoreStorageAvailable = true;
+let currentRunSetNewBest = false;
 let completionBonus = 0;
 let victoryReplayLevelId = "001";
 let victoryContinueLevelId = "002";
@@ -383,12 +392,40 @@ let lastEmpAudioState = "standby";
 const level2UnlockStorageKey = "filament.level2-unlocked";
 const level3UnlockStorageKey = "filament.level3-unlocked";
 const level4UnlockStorageKey = "filament.level4-unlocked";
+const bestScoresStorageKey = "filament.best-scores";
 try {
   level2Unlocked = window.localStorage.getItem(level2UnlockStorageKey) === "true";
   level3Unlocked = level2Unlocked && window.localStorage.getItem(level3UnlockStorageKey) === "true";
   level4Unlocked = level3Unlocked && window.localStorage.getItem(level4UnlockStorageKey) === "true";
 } catch (error) {
   console.error("Unable to read campaign unlock progress.", error);
+}
+
+function readBestScores() {
+  const storedScores = window.localStorage.getItem(bestScoresStorageKey);
+  if (storedScores === null) return {};
+
+  const parsedScores = JSON.parse(storedScores);
+  if (!parsedScores || typeof parsedScores !== "object" || Array.isArray(parsedScores)) {
+    throw new TypeError("Saved laboratory scores must be an object.");
+  }
+
+  return Object.keys(levels).reduce((records, levelId) => {
+    const savedScore = parsedScores[levelId];
+    if (savedScore === undefined) return records;
+    if (!Number.isSafeInteger(savedScore) || savedScore < 0) {
+      throw new TypeError(`Saved score for level ${levelId} is invalid.`);
+    }
+    records[levelId] = savedScore;
+    return records;
+  }, {});
+}
+
+try {
+  bestScores = readBestScores();
+} catch (error) {
+  scoreStorageAvailable = false;
+  console.error("Unable to read saved laboratory scores.", error);
 }
 
 function showMenuView(view) {
@@ -413,28 +450,85 @@ function updateLevelUnlockState() {
   elements.level2Description.textContent = level2Unlocked
     ? "Four sources, moving anodes, and a fast A/B scan."
     : "Complete Filament Basics to unlock.";
-  elements.level2Card.setAttribute("aria-label", level2Unlocked
-    ? "Level 2, Thermal Drift, unlocked"
-    : "Level 2, Thermal Drift, locked. Complete Filament Basics to unlock.");
   elements.level2Card.classList.toggle("is-unlocked", level2Unlocked);
   elements.level3Card.disabled = !level3Unlocked;
   elements.level3Meta.textContent = level3Unlocked ? "HIGH-FIELD" : "LOCKED";
   elements.level3Description.textContent = level3Unlocked
     ? "Shifting targets, hot anodes, EMP, limited reserve."
     : "Complete Thermal Drift to unlock.";
-  elements.level3Card.setAttribute("aria-label", level3Unlocked
-    ? "Level 3, EMP Overload, unlocked"
-    : "Level 3, EMP Overload, locked. Complete Thermal Drift to unlock.");
   elements.level3Card.classList.toggle("is-unlocked", level3Unlocked);
   elements.level4Card.disabled = !level4Unlocked;
   elements.level4Meta.textContent = level4Unlocked ? "FINAL SCAN" : "LOCKED";
   elements.level4Description.textContent = level4Unlocked
     ? "Six moving signatures inside the tungsten core redline."
     : "Complete EMP Overload to unlock.";
-  elements.level4Card.setAttribute("aria-label", level4Unlocked
-    ? "Level 4, Tungsten Reactor, unlocked"
-    : "Level 4, Tungsten Reactor, locked. Complete EMP Overload to unlock.");
   elements.level4Card.classList.toggle("is-unlocked", level4Unlocked);
+  updateLevelCardAccessibilityLabels();
+}
+
+function getBestScoreDescription(levelId) {
+  const bestScore = bestScores[levelId];
+  return bestScore === undefined ? "No saved score." : `Best score ${bestScore.toLocaleString("en-US")} data.`;
+}
+
+function updateLevelCardAccessibilityLabels() {
+  elements.level2Card.setAttribute("aria-label", level2Unlocked
+    ? `Level 2, Thermal Drift, unlocked. ${getBestScoreDescription("002")}`
+    : `Level 2, Thermal Drift, locked. Complete Filament Basics to unlock. ${getBestScoreDescription("002")}`);
+  elements.level3Card.setAttribute("aria-label", level3Unlocked
+    ? `Level 3, EMP Overload, unlocked. ${getBestScoreDescription("003")}`
+    : `Level 3, EMP Overload, locked. Complete Thermal Drift to unlock. ${getBestScoreDescription("003")}`);
+  elements.level4Card.setAttribute("aria-label", level4Unlocked
+    ? `Level 4, Tungsten Reactor, unlocked. ${getBestScoreDescription("004")}`
+    : `Level 4, Tungsten Reactor, locked. Complete EMP Overload to unlock. ${getBestScoreDescription("004")}`);
+}
+
+function updateLevelBestScores() {
+  const scoreElements = {
+    "001": elements.level1Best,
+    "002": elements.level2Best,
+    "003": elements.level3Best,
+    "004": elements.level4Best
+  };
+  Object.entries(scoreElements).forEach(([levelId, scoreElement]) => {
+    const bestScore = bestScores[levelId];
+    scoreElement.textContent = bestScore === undefined
+      ? "NO SAVED SCORE"
+      : `BEST ${bestScore.toLocaleString("en-US")} DATA`;
+  });
+  updateLevelCardAccessibilityLabels();
+}
+
+function saveBestScore(levelId, newScore) {
+  const previousBest = bestScores[levelId] || 0;
+  if (newScore <= previousBest) return;
+
+  const updatedScores = { ...bestScores, [levelId]: newScore };
+  try {
+    window.localStorage.setItem(bestScoresStorageKey, JSON.stringify(updatedScores));
+    bestScores = updatedScores;
+    scoreStorageAvailable = true;
+    currentRunSetNewBest = true;
+    updateLevelBestScores();
+  } catch (error) {
+    scoreStorageAvailable = false;
+    console.error("Unable to save the laboratory score.", error);
+  }
+}
+
+function updateScoreRecordStatus(statusElement) {
+  if (!scoreStorageAvailable) {
+    statusElement.dataset.state = "error";
+    statusElement.textContent = "SCORE NOT SAVED · BROWSER STORAGE UNAVAILABLE";
+    return;
+  }
+  statusElement.dataset.state = "saved";
+  const bestScore = bestScores[sessionLevelId] || 0;
+  if (!bestScore) {
+    statusElement.textContent = "NO SAVED SCORE YET";
+    return;
+  }
+  statusElement.textContent = `${currentRunSetNewBest ? "NEW BEST" : "PERSONAL BEST"} · ${bestScore.toLocaleString("en-US")} DATA SAVED`;
 }
 
 function unlockLevel2() {
@@ -902,6 +996,7 @@ function processRhythmPulse(timestamp, beatIndex = Math.floor(rhythmElapsed / le
     const reward = 250 + target.source.accuracyBonus + gateReward;
     target.source.detectedReward = reward;
     score += reward;
+    saveBestScore(sessionLevelId, score);
     const detectedCount = heatSources.filter((source) => source.detected).length;
     setAccuracyFeedback(rating, `${rating} · +${reward}`);
     elements.gameAnnouncement.textContent =
@@ -970,6 +1065,7 @@ function completeLevel() {
   playVictorySound();
   completionBonus = sessionLevelId === "002" ? 500 : sessionLevelId === "004" ? 1000 : 0;
   score += completionBonus;
+  saveBestScore(sessionLevelId, score);
   const gates = levels[sessionLevelId].gates || [];
   const clearance = gates.length ? ` · ${gates.length}/${gates.length} SHUTTERS CLEARED` : "";
   const bonusMessage = completionBonus ? ` A ${completionBonus}-point array clearance reward was added.` : "";
@@ -987,6 +1083,7 @@ function completeLevel() {
   } else {
     showCampaignVictory();
   }
+  updateScoreRecordStatus(elements.victoryRecordStatus);
   setRunning(false);
   elements.runToggle.disabled = true;
   elements.scanToggle.disabled = true;
@@ -1002,6 +1099,7 @@ function failLevel(reason) {
   const minutes = String(Math.floor(elapsedSeconds / 60)).padStart(2, "0");
   const seconds = String(Math.floor(elapsedSeconds % 60)).padStart(2, "0");
   elements.defeatScore.textContent = score.toLocaleString("en-US");
+  updateScoreRecordStatus(elements.defeatRecordStatus);
   elements.defeatSources.textContent = `${String(detectedCount).padStart(2, "0")} / ${String(heatSources.length).padStart(2, "0")}`;
   elements.defeatTime.textContent = `${minutes}:${seconds}`;
   elements.defeatReason.textContent = reason;
@@ -1123,6 +1221,7 @@ function startLevel(levelId) {
   rhythmElapsed = level.beatDuration / 2;
   lastBeatIndex = 0;
   score = 0;
+  currentRunSetNewBest = false;
   completionBonus = 0;
   sensorEnergy = level.sensorEnergyCapacity || 100;
   reactorTemperature = level.reactorInitialTemperature || ambientTemperature;
@@ -3034,6 +3133,7 @@ window.addEventListener("resize", () => {
 
 showMenuView("home");
 updateLevelUnlockState();
+updateLevelBestScores();
 updateSoundControl();
 updateAimReadout();
 setScanEnabled(scanEnabled);

@@ -135,6 +135,7 @@ button, select { color: inherit; }
 .level-copy { display: grid; gap: 6px; }
 .level-copy strong { font: 10px var(--mono); letter-spacing: .12em; }
 .level-copy small { color: #82938f; font-size: 10px; }
+.level-copy .level-best-score { color: #68cfa6; font: 8px var(--mono); letter-spacing: .04em; }
 .level-meta { color: #718984; font: 8px var(--mono); letter-spacing: .08em; }
 .level-arrow { color: #80d5c4; font-size: 14px; }
 .menu-back-button { padding: 10px 0; border: 0; background: transparent; color: #83d6c7; font: 12px var(--mono); cursor: pointer; }
@@ -239,12 +240,15 @@ button, select { color: inherit; }
 .defeat-panel .victory-stats > div { border-color: #3f2b2d; background: #1b171a; }
 .defeat-panel .victory-stats strong { color: #e8c1bc; }
 .defeat-reason { margin: 13px 0 15px; padding: 10px 12px; border: 1px solid #653d3d; background: #28191b; color: #e9a39a; font: 8px/1.55 var(--mono); letter-spacing: .03em; }
+.defeat-record-status { margin: -5px 0 14px; }
 .victory-breakdown { margin-top: 14px; padding: 0 3px; }
 .victory-breakdown > div { min-height: 28px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid #25312e; }
 .victory-breakdown > div:last-child { border-bottom: 0; }
 .victory-breakdown span { color: #80948c; font: 7px var(--mono); letter-spacing: .07em; }
 .victory-breakdown strong { color: #b3d9c8; font: 9px var(--mono); }
 .victory-unlock { margin: 13px 0 14px; color: #93f0c8; font: 7px var(--mono); letter-spacing: .09em; text-shadow: 0 0 9px #72dfa145; }
+.score-record-status { margin: -7px 0 12px; color: #85dcb6; font: 7px/1.5 var(--mono); letter-spacing: .08em; }
+.score-record-status[data-state="error"] { color: #e9a39a; }
 .victory-actions { display: grid; grid-template-columns: 1fr 1.25fr; gap: 9px; }
 .victory-actions button { min-height: 39px; padding: 0 10px; border: 1px solid #467568; background: #101b1c; color: #b3d3c7; font: 7px var(--mono); letter-spacing: .08em; cursor: pointer; transition: border-color .2s, background .2s, box-shadow .2s, transform .2s; }
 .victory-actions button:hover, .victory-actions button:focus-visible { transform: translateY(-1px); border-color: #9af2ce; outline: none; box-shadow: 0 0 16px #63dfae2e; }

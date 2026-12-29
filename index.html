@@ -72,16 +72,16 @@
           </div>
           <div class="level-list">
             <button class="level-card" type="button" data-level="001">
-              <span class="level-number">01</span><span class="level-copy"><strong>FILAMENT BASICS</strong><small>Three hidden signatures. Two timed shutters.</small></span><span class="level-meta">BEGINNER</span><span class="level-arrow">↗</span>
+              <span class="level-number">01</span><span class="level-copy"><strong>FILAMENT BASICS</strong><small>Three hidden signatures. Two timed shutters.</small><small class="level-best-score" id="level-001-best">NO SAVED SCORE</small></span><span class="level-meta">BEGINNER</span><span class="level-arrow">↗</span>
             </button>
             <button class="level-card" id="level-002-card" type="button" data-level="002" disabled>
-              <span class="level-number">02</span><span class="level-copy"><strong>THERMAL DRIFT</strong><small id="level-002-description">Complete Filament Basics to unlock.</small></span><span class="level-meta" id="level-002-meta">LOCKED</span><span class="level-arrow">↗</span>
+              <span class="level-number">02</span><span class="level-copy"><strong>THERMAL DRIFT</strong><small id="level-002-description">Complete Filament Basics to unlock.</small><small class="level-best-score" id="level-002-best">NO SAVED SCORE</small></span><span class="level-meta" id="level-002-meta">LOCKED</span><span class="level-arrow">↗</span>
             </button>
             <button class="level-card" id="level-003-card" type="button" data-level="003" disabled>
-              <span class="level-number">03</span><span class="level-copy"><strong>EMP OVERLOAD</strong><small id="level-003-description">Complete Thermal Drift to unlock.</small></span><span class="level-meta" id="level-003-meta">LOCKED</span><span class="level-arrow">↗</span>
+              <span class="level-number">03</span><span class="level-copy"><strong>EMP OVERLOAD</strong><small id="level-003-description">Complete Thermal Drift to unlock.</small><small class="level-best-score" id="level-003-best">NO SAVED SCORE</small></span><span class="level-meta" id="level-003-meta">LOCKED</span><span class="level-arrow">↗</span>
             </button>
             <button class="level-card" id="level-004-card" type="button" data-level="004" disabled>
-              <span class="level-number">04</span><span class="level-copy"><strong>TUNGSTEN REACTOR</strong><small id="level-004-description">Complete EMP Overload to unlock.</small></span><span class="level-meta" id="level-004-meta">LOCKED</span><span class="level-arrow">↗</span>
+              <span class="level-number">04</span><span class="level-copy"><strong>TUNGSTEN REACTOR</strong><small id="level-004-description">Complete EMP Overload to unlock.</small><small class="level-best-score" id="level-004-best">NO SAVED SCORE</small></span><span class="level-meta" id="level-004-meta">LOCKED</span><span class="level-arrow">↗</span>
             </button>
           </div>
           <button class="menu-back-button" id="back-from-levels" type="button">← <span>BACK TO MAIN MENU</span></button>
@@ -188,6 +188,7 @@
             <div><span id="victory-clearance-label">SHUTTER CLEARANCE</span><strong id="victory-clearance-score">0000</strong></div>
           </div>
           <p class="victory-unlock" id="victory-unlock-status">LEVEL 02 UNLOCKED · PROGRESS SAVED</p>
+          <p class="score-record-status" id="victory-record-status" role="status"></p>
           <div class="victory-actions">
             <button class="victory-replay" id="victory-replay" type="button"><span id="victory-replay-label">REPLAY LEVEL 1</span><span aria-hidden="true">↻</span></button>
             <button class="victory-continue" id="victory-continue" type="button"><span id="victory-continue-label">CONTINUE TO LEVEL 2</span><span aria-hidden="true">→</span></button>
@@ -211,6 +212,7 @@
             <div><span>CHAMBER STATE</span><strong>UNSTABLE</strong></div>
           </div>
           <p class="defeat-reason" id="defeat-reason" role="status">An overheated glass anode was struck.</p>
+          <p class="score-record-status defeat-record-status" id="defeat-record-status" role="status"></p>
           <div class="victory-actions">
             <button class="defeat-menu" id="defeat-menu" type="button">RETURN TO MENU</button>
             <button class="defeat-retry" id="defeat-retry" type="button"><span id="defeat-retry-label">RETRY LEVEL 2</span><span aria-hidden="true">↻</span></button>
