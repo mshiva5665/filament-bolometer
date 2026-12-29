@@ -163,6 +163,12 @@
         <span id="mission-reward">ALL 3 HEAT SOURCES DETECTED</span>
         <button id="replay-level" type="button">REPLAY LEVEL <span aria-hidden="true">↻</span></button>
       </div>
+      <div class="mission-failed" id="mission-failed" role="alert" hidden>
+        <span class="failure-mark" aria-hidden="true">!</span>
+        <strong>RUN ABORTED</strong>
+        <span id="mission-failure-reason">An overheated glass anode was struck.</span>
+        <button id="retry-failed-level" type="button">RETRY LEVEL <span aria-hidden="true">↻</span></button>
+      </div>
       <section class="victory-screen" id="victory-screen" role="dialog" aria-modal="true" aria-labelledby="victory-title" hidden>
         <div class="victory-particles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="victory-panel">
@@ -282,6 +288,12 @@
             <div class="target-progress-head"><span id="target-progress-label">DETECTION LOCK</span><strong id="target-progress-count">0 / 2</strong></div>
             <span class="target-progress-meter" id="target-progress-meter" role="progressbar" aria-label="Current target lock progress" aria-valuemin="0" aria-valuemax="2" aria-valuenow="0"><span id="target-progress-fill"></span></span>
             <small id="mission-progress-detail">SHUTTERS 0 / 2 CLEARED</small>
+          </div>
+          <div class="anode-telemetry" id="anode-telemetry" aria-label="Glass anode temperatures" hidden>
+            <span class="anode-telemetry-label">GLASS ANODES</span>
+            <span class="anode-temperature" id="anode-temperature-a" data-state="stable">A · 360 K</span>
+            <span class="anode-temperature" id="anode-temperature-b" data-state="stable">B · 360 K</span>
+            <span class="anode-warning" id="anode-warning" role="status" aria-live="polite" hidden></span>
           </div>
 
           <div class="readouts">

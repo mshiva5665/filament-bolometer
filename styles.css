@@ -192,6 +192,14 @@ button, select { color: inherit; }
 .mission-complete button { margin-left: auto; padding: 7px 9px; border: 1px solid #59967c72; background: #132b23; color: #a3e3c6; font: 7px var(--mono); letter-spacing: .08em; cursor: pointer; }
 .mission-complete button:hover { border-color: #83edc1; box-shadow: 0 0 11px #73e0ad29; }
 .mission-complete button span { padding-left: 5px; font-size: 12px; }
+.mission-failed { min-height: 46px; padding: 7px 4.2%; display: flex; align-items: center; gap: 11px; border-bottom: 1px solid #a24b4b80; background: linear-gradient(90deg, #321819, #241315); color: #e4a4a1; }
+.mission-failed[hidden], .anode-telemetry[hidden], .anode-warning[hidden] { display: none; }
+.failure-mark { width: 22px; height: 22px; display: grid; place-items: center; border: 1px solid #e2737080; border-radius: 50%; color: #ffaaa3; }
+.mission-failed > strong { color: #ffd0ca; font: 9px var(--mono); letter-spacing: .1em; }
+.mission-failed > span:nth-of-type(2) { color: #d79591; font: 7px var(--mono); letter-spacing: .04em; }
+.mission-failed button { margin-left: auto; padding: 7px 9px; border: 1px solid #bc656172; background: #391e20; color: #ffc0b7; font: 7px var(--mono); letter-spacing: .08em; cursor: pointer; }
+.mission-failed button:hover, .mission-failed button:focus-visible { border-color: #ffaaa0; outline: none; box-shadow: 0 0 11px #ed756b44; }
+.mission-failed button span { padding-left: 5px; font-size: 12px; }
 .victory-screen { position: fixed; z-index: 20; inset: 0; overflow-y: auto; display: grid; place-items: center; padding: 24px; background: #070b10d9; backdrop-filter: blur(7px); animation: victory-overlay-in .45s ease both; }
 .victory-screen::before { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 38%, #4bcaa51c, transparent 56%); content: ""; pointer-events: none; animation: victory-aura 4s ease-in-out infinite alternate; }
 .victory-particles { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -282,6 +290,13 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .target-progress-meter { height: 5px; overflow: hidden; border: 1px solid #38514d; background: #080f12; }
 .target-progress-meter > span { width: 0; height: 100%; display: block; background: linear-gradient(90deg, #5dc9a6, #b7f8c8); box-shadow: 0 0 8px #79efc2a8; transition: width .25s ease-out; }
 .target-progress > small { color: #83a79a; font: 7px var(--mono); letter-spacing: .045em; white-space: nowrap; }
+.anode-telemetry { min-height: 29px; margin: -7px 0 14px; padding: 5px 9px; display: flex; flex-wrap: wrap; align-items: center; gap: 7px 13px; border: 1px solid #393449; background: linear-gradient(100deg, #151521, #11141d); }
+.anode-telemetry-label { color: #918fa8; font: 7px var(--mono); letter-spacing: .09em; }
+.anode-temperature { color: #aeb8d7; font: 7px var(--mono); letter-spacing: .04em; white-space: nowrap; }
+.anode-temperature[data-state="warning"] { color: #ffc27f; text-shadow: 0 0 8px #ffad5544; }
+.anode-temperature[data-state="critical"] { color: #ff918b; text-shadow: 0 0 9px #ff625c66; }
+.anode-warning { margin-left: auto; color: #ffc17d; font: 7px var(--mono); letter-spacing: .04em; text-align: right; animation: status-pulse 1.2s ease-in-out infinite; }
+.anode-warning:empty { display: none; }
 .lab-caption { position: absolute; z-index: 1; top: 28px; left: 25px; pointer-events: none; }
 .lab-caption .eyebrow { color: #8ba4a6; }
 .lab-caption .eyebrow span { padding: 0 4px; color: #4c7774; }
@@ -470,6 +485,9 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
   .mission-complete > strong { font-size: 8px; }
   .mission-complete > span:nth-of-type(2) { font-size: 6px; }
   .mission-complete button { padding: 6px; font-size: 6px; }
+  .mission-failed { min-height: 42px; padding: 6px 12px; gap: 7px; flex-wrap: wrap; }
+  .mission-failed > strong, .mission-failed > span:nth-of-type(2), .mission-failed button { font-size: 6px; }
+  .mission-failed button { padding: 6px; }
   .victory-screen { padding: 14px; }
   .victory-panel { padding: 24px 18px 19px; }
   .victory-kicker { font-size: 7px; letter-spacing: .11em; }

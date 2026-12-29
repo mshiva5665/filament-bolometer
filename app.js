@@ -41,13 +41,13 @@ const levels = {
   "002": {
     name: "Thermal Drift",
     experimentTag: "EXPERIMENT 002 · DUAL ARRAY",
-    experimentIntro: "Track four hidden sources across two independent lanes. Switch up or down with the arrows and match the faster alternating A/B beat pattern; each source takes three accurate locks.",
+    experimentIntro: "Track four sources across two independent lanes. Match the fast A/B beat, watch the moving glass anodes, and cool them before they overheat; a beam collision with a hot anode aborts the run.",
     arrayLabel: "DUAL DETECTOR ARRAY / CHANNELS 01–02",
     chamberLabel: "LEVEL 02 / DUAL-LANE ARRAY",
     chamberTitle: "Thermal drift",
-    chamberDetail: "2 LANES · 4 SOURCES · A/B PULSE",
-    canvasDescription: "Blue-violet dual-lane thermal chamber with four hidden heat sources and a scanning bolometer",
-    controlsDescription: "Interactive dual-lane bolometer sensor. Use Up and Down to switch between lanes, Left and Right to aim along a lane, or move the mouse to aim. Match the alternating lane rhythm and press Space to toggle the scanning beam.",
+    chamberDetail: "2 LANES · A/B PULSE · GLASS HAZARDS",
+    canvasDescription: "Blue-violet dual-lane thermal chamber with four hidden heat sources, moving glass anodes, and a scanning bolometer",
+    controlsDescription: "Interactive dual-lane bolometer sensor. Use Up and Down to switch between lanes, Left and Right to aim along a lane, or move the mouse to aim. Match the alternating lane rhythm, avoid moving glass anodes when hot, and press Space to pause the scan and cool them.",
     sensorHint: "MOUSE · ↑↓ LANE · ←→ AIM",
     rhythmDescription: "Fast alternating lane A and B scanning pulse pattern",
     drive: 72,
@@ -59,6 +59,10 @@ const levels = {
     laneTolerance: 12,
     laneYs: [68, 148],
     lanePattern: [0, 1, 0, 1],
+    anodeInitialTemperature: 360,
+    anodeWarningTemperature: 450,
+    anodeCriticalTemperature: 520,
+    anodeFailureTemperature: 590,
     accuracy: { perfect: 8, great: 18, good: 34 },
     sources: [
       { x: 410, y: 68, gateId: null },
@@ -132,6 +136,13 @@ const elements = {
   hudScanDetail: document.querySelector("#hud-scan-detail"),
   missionComplete: document.querySelector("#mission-complete"),
   missionReward: document.querySelector("#mission-reward"),
+  missionFailed: document.querySelector("#mission-failed"),
+  missionFailureReason: document.querySelector("#mission-failure-reason"),
+  retryFailedLevel: document.querySelector("#retry-failed-level"),
+  anodeTelemetry: document.querySelector("#anode-telemetry"),
+  anodeTemperatureA: document.querySelector("#anode-temperature-a"),
+  anodeTemperatureB: document.querySelector("#anode-temperature-b"),
+  anodeWarning: document.querySelector("#anode-warning"),
   replayLevel: document.querySelector("#replay-level"),
   victoryScreen: document.querySelector("#victory-screen"),
   victoryScore: document.querySelector("#victory-score"),
@@ -218,7 +229,10 @@ let lastBeatIndex = 0;
 let score = 0;
 let sensorEnergy = 100;
 let levelCompleted = false;
+let levelFailed = false;
 let level2Unlocked = false;
+let anodeTemperatures = [];
+let levelStartedAt = performance.now();
 let lastGameTick = performance.now();
 let lastAccuracyEvent = null;
 let ambientEnabled = false;
@@ -243,7 +257,7 @@ function updateLevelUnlockState() {
   elements.level2Card.disabled = !level2Unlocked;
   elements.level2Meta.textContent = level2Unlocked ? "DUAL SCANNING" : "LOCKED";
   elements.level2Description.textContent = level2Unlocked
-    ? "Four sources. Switch lanes to match the A/B beat."
+    ? "Four sources, moving anodes, and a fast A/B scan."
     : "Complete Filament Basics to unlock.";
   elements.level2Card.setAttribute("aria-label", level2Unlocked
     ? "Level 2, Thermal Drift, unlocked"
@@ -295,6 +309,73 @@ function resetLaneLockProgress(rhythm, laneIndex = null) {
   });
 }
 
+function updateAnodeTelemetry() {
+  const rhythm = levels[sessionLevelId];
+  const hasAnodes = Boolean(rhythm.laneYs && rhythm.anodeInitialTemperature);
+  elements.anodeTelemetry.hidden = !hasAnodes;
+  if (!hasAnodes) {
+    elements.anodeWarning.hidden = true;
+    return;
+  }
+
+  const temperatureElements = [elements.anodeTemperatureA, elements.anodeTemperatureB];
+  anodeTemperatures.forEach((temperature, index) => {
+    const laneLabel = String.fromCharCode(65 + index);
+    const thermalState = temperature >= rhythm.anodeCriticalTemperature ? "critical"
+      : temperature >= rhythm.anodeWarningTemperature ? "warning" : "stable";
+    temperatureElements[index].textContent = `${laneLabel} · ${Math.round(temperature)} K`;
+    temperatureElements[index].dataset.state = thermalState;
+  });
+
+  const hottestLane = anodeTemperatures.reduce((hottest, temperature, index) => (
+    temperature > anodeTemperatures[hottest] ? index : hottest
+  ), 0);
+  const hottestTemperature = anodeTemperatures[hottestLane];
+  const laneLabel = String.fromCharCode(65 + hottestLane);
+  const warning = hottestTemperature >= rhythm.anodeCriticalTemperature
+    ? `CRITICAL HEAT · LANE ${laneLabel} · PAUSE TO COOL`
+    : hottestTemperature >= rhythm.anodeWarningTemperature
+      ? `OVERHEAT WARNING · LANE ${laneLabel} · AVOID COLLISION`
+      : "";
+  elements.anodeWarning.hidden = !warning;
+  if (elements.anodeWarning.textContent !== warning) elements.anodeWarning.textContent = warning;
+}
+
+function getMovingAnodePosition(timestamp, laneIndex) {
+  const rhythm = levels[sessionLevelId];
+  const elapsed = Math.max(0, (timestamp - levelStartedAt) / 1000);
+  const phase = elapsed * 0.82 + laneIndex * Math.PI;
+  return {
+    x: 506 + Math.sin(phase) * 100,
+    y: rhythm.laneYs[laneIndex] + Math.sin(phase * 1.7) * 7,
+    radius: 10
+  };
+}
+
+function updateAnodeTemperatures(elapsed) {
+  const rhythm = levels[sessionLevelId];
+  if (!rhythm.anodeInitialTemperature) return false;
+
+  const driveLoad = Number(elements.drive.value) / 100;
+  const irradianceLoad = Number(elements.irradiance.value) / 100;
+  const heatRate = 12 + (driveLoad * 0.55 + irradianceLoad * 0.45) * 26;
+  const coolingRate = scanEnabled ? 7 : 14;
+  anodeTemperatures = anodeTemperatures.map((temperature, index) => {
+    const isActivelyScanned = scanEnabled && index === activeLaneIndex;
+    const nextTemperature = temperature + (isActivelyScanned ? heatRate : -coolingRate) * elapsed;
+    return Math.max(ambientTemperature, nextTemperature);
+  });
+  updateAnodeTelemetry();
+
+  const overheatedLane = anodeTemperatures.findIndex((temperature) => temperature >= rhythm.anodeFailureTemperature);
+  if (overheatedLane !== -1) {
+    const laneLabel = String.fromCharCode(65 + overheatedLane);
+    failLevel(`Glass anode ${laneLabel} reached ${Math.round(anodeTemperatures[overheatedLane])} K`);
+    return true;
+  }
+  return false;
+}
+
 function updateGameHud() {
   const minutes = String(Math.floor(elapsedSeconds / 60)).padStart(2, "0");
   const seconds = String(Math.floor(elapsedSeconds % 60)).padStart(2, "0");
@@ -326,7 +407,8 @@ function updateGameHud() {
   elements.hudSourceCount.innerHTML = `${detectedCount} <span>/ ${heatSources.length}</span>`;
   elements.hudSensorStatus.textContent = levelCompleted
     ? "LOCKED"
-    : sensorEnergy <= 0 ? "OFFLINE" : !running ? "PAUSED" : scanEnabled ? "TRACKING" : "STANDBY";
+    : levelFailed ? "FAILED"
+      : sensorEnergy <= 0 ? "OFFLINE" : !running ? "PAUSED" : scanEnabled ? "TRACKING" : "STANDBY";
   elements.hudEnergy.textContent = `${displayedEnergy}%`;
   elements.hudEnergyMeter.setAttribute("aria-valuenow", String(displayedEnergy));
   elements.hudEnergyBar.style.width = `${sensorEnergy}%`;
@@ -349,6 +431,7 @@ function updateGameHud() {
         ? `A/B PATTERN · ${heatSources.length} SOURCES`
         : `DUAL LANES · ${heatSources.length} SOURCES`
       : "NO SHUTTERS IN THIS RUN";
+  updateAnodeTelemetry();
 }
 
 function isGateOpen(gate, beatIndex = Math.floor(rhythmElapsed / levels[sessionLevelId].beatDuration)) {
@@ -419,7 +502,29 @@ function distanceToSegment(point, end) {
   return Math.hypot(point.x - closestX, point.y - closestY);
 }
 
+function processGlassAnodeCollision(timestamp, rhythm) {
+  if (!rhythm.laneYs) return false;
+
+  const anode = getMovingAnodePosition(timestamp, activeLaneIndex);
+  const beamTarget = getBeamStopPoint(getBeamTarget(timestamp));
+  if (distanceToSegment(anode, beamTarget) > anode.radius + 3) return false;
+
+  const temperature = anodeTemperatures[activeLaneIndex];
+  const laneLabel = String.fromCharCode(65 + activeLaneIndex);
+  if (temperature >= rhythm.anodeWarningTemperature) {
+    failLevel(`The scan beam struck overheated glass anode ${laneLabel} at ${Math.round(temperature)} K`);
+    return true;
+  }
+
+  resetLaneLockProgress(rhythm, activeLaneIndex);
+  setAccuracyFeedback("BLOCKED", `GLASS ANODE ${laneLabel} · WAIT FOR CLEARANCE`);
+  lastAccuracyEvent = { x: anode.x, y: anode.y, label: "BLOCKED", at: timestamp };
+  drawLaboratory(timestamp);
+  return true;
+}
+
 function processRhythmPulse(timestamp, beatIndex = Math.floor(rhythmElapsed / levels[sessionLevelId].beatDuration)) {
+  if (levelFailed || levelCompleted) return;
   if (!scanEnabled || sensorEnergy <= 0) {
     resetLaneLockProgress(levels[sessionLevelId]);
     setAccuracyFeedback("SCAN OFF", "SCAN OFF · HOLD");
@@ -428,6 +533,8 @@ function processRhythmPulse(timestamp, beatIndex = Math.floor(rhythmElapsed / le
   }
 
   const rhythm = levels[sessionLevelId];
+  if (processGlassAnodeCollision(timestamp, rhythm)) return;
+
   const expectedLane = getPatternLaneIndex(beatIndex, rhythm);
   if (expectedLane !== null && activeLaneIndex !== expectedLane) {
     const laneLabel = String.fromCharCode(65 + expectedLane);
@@ -523,7 +630,7 @@ function updateVictorySummary() {
 }
 
 function completeLevel() {
-  if (levelCompleted) return;
+  if (levelCompleted || levelFailed) return;
   if (!heatSources.every((source) => source.detected)
     || !(levels[sessionLevelId].gates || []).every((gate) => gate.cleared)) return;
   levelCompleted = true;
@@ -545,16 +652,31 @@ function completeLevel() {
   setScanEnabled(false);
 }
 
+function failLevel(reason) {
+  if (levelFailed || levelCompleted) return;
+  levelFailed = true;
+  elements.missionFailureReason.textContent = reason;
+  elements.missionFailed.hidden = false;
+  elements.gameAnnouncement.textContent = `Level failed. ${reason}. Retry the experiment after adjusting the scan.`;
+  setRunning(false);
+  elements.runToggle.disabled = true;
+  elements.scanToggle.disabled = true;
+  setScanEnabled(false);
+  elements.retryFailedLevel.focus({ preventScroll: true });
+}
+
 function updateGameState() {
   const now = performance.now();
   const elapsed = Math.max(0, Math.min(0.1, (now - lastGameTick) / 1000));
   lastGameTick = now;
-  if (elements.appShell.hidden || !running || levelCompleted) return;
+  if (elements.appShell.hidden || !running || levelCompleted || levelFailed) return;
 
   elapsedSeconds += elapsed;
   rhythmElapsed += elapsed * 1000;
   if (scanEnabled) sensorEnergy = Math.max(0, sensorEnergy - elapsed * 0.42);
   else sensorEnergy = Math.min(100, sensorEnergy + elapsed * 1.4);
+
+  if (updateAnodeTemperatures(elapsed)) return;
 
   const beatIndex = Math.floor(rhythmElapsed / levels[sessionLevelId].beatDuration);
   if (beatIndex > lastBeatIndex) {
@@ -597,6 +719,9 @@ function startLevel(levelId) {
   score = 0;
   sensorEnergy = 100;
   levelCompleted = false;
+  levelFailed = false;
+  anodeTemperatures = level.laneYs ? level.laneYs.map(() => level.anodeInitialTemperature) : [];
+  levelStartedAt = performance.now();
   sensorAim.x = level.laneTolerance ? heatSources[0].x : 760;
   sensorAim.y = level.laneTolerance ? heatSources[0].y : 52;
   elements.labCaptionLabel.textContent = level.chamberLabel;
@@ -618,6 +743,7 @@ function startLevel(levelId) {
   setAccuracyFeedback("SYNC", "AIM FOR THE PULSE");
   elements.gameAnnouncement.textContent = "";
   elements.missionComplete.hidden = true;
+  elements.missionFailed.hidden = true;
   elements.victoryScreen.hidden = true;
   elements.drive.value = String(level.drive);
   elements.irradiance.value = String(level.irradiance);
@@ -678,7 +804,7 @@ function aimSensorAtPointer(event) {
 
 function switchScanLane(laneIndex) {
   const laneYs = levels[sessionLevelId].laneYs;
-  if (!laneYs || laneIndex < 0 || laneIndex >= laneYs.length) return;
+  if (levelFailed || !laneYs || laneIndex < 0 || laneIndex >= laneYs.length) return;
 
   activeLaneIndex = laneIndex;
   sensorAim.y = laneYs[laneIndex];
@@ -690,7 +816,7 @@ function switchScanLane(laneIndex) {
 }
 
 function handleSensorKeydown(event) {
-  if (event.target !== elements.sensorControls) return;
+  if (event.target !== elements.sensorControls || levelFailed) return;
 
   const key = event.key.toLowerCase();
   if (event.code === "Space") {
@@ -721,12 +847,12 @@ function handleSensorKeydown(event) {
 }
 
 function setScanEnabled(enabled) {
-  if (enabled && (sensorEnergy <= 0 || levelCompleted)) {
+  if (enabled && (sensorEnergy <= 0 || levelCompleted || levelFailed)) {
     scanEnabled = false;
     elements.scanToggle.setAttribute("aria-pressed", "false");
     elements.scanToggle.setAttribute("aria-label", "Resume scanning beam");
     elements.scanState.textContent = "OFF";
-    elements.scanToggle.disabled = levelCompleted;
+    elements.scanToggle.disabled = levelCompleted || levelFailed;
     updateGameHud();
     return;
   }
@@ -734,7 +860,7 @@ function setScanEnabled(enabled) {
   elements.scanToggle.setAttribute("aria-pressed", String(scanEnabled));
   elements.scanToggle.setAttribute("aria-label", scanEnabled ? "Pause scanning beam" : "Resume scanning beam");
   elements.scanState.textContent = scanEnabled ? "ON" : "OFF";
-  elements.scanToggle.disabled = levelCompleted;
+  elements.scanToggle.disabled = levelCompleted || levelFailed;
   if (!scanEnabled && running && !levelCompleted) {
     heatSources.forEach((source) => {
       if (!source.detected) source.lockHits = 0;
@@ -1052,6 +1178,52 @@ function drawDualLaneChambers(driveFraction, timestamp) {
   });
 }
 
+function drawMovingAnodes(timestamp) {
+  const rhythm = levels[sessionLevelId];
+  rhythm.laneYs.forEach((laneY, index) => {
+    const anode = getMovingAnodePosition(timestamp, index);
+    const temperature = anodeTemperatures[index];
+    const thermalState = temperature >= rhythm.anodeCriticalTemperature ? "critical"
+      : temperature >= rhythm.anodeWarningTemperature ? "warning" : "stable";
+    const glow = thermalState === "critical" ? "#ff625c"
+      : thermalState === "warning" ? "#ffad55" : "#a8c3ff";
+    const heatPulse = thermalState === "stable" ? 0 : (Math.sin(timestamp / 145) + 1) * 0.5;
+
+    labContext.save();
+    labContext.translate(anode.x, anode.y);
+    labContext.globalCompositeOperation = "lighter";
+    labContext.shadowColor = glow;
+    labContext.shadowBlur = 8 + heatPulse * 9;
+    labContext.strokeStyle = thermalState === "stable"
+      ? "rgba(191, 207, 255, 0.82)"
+      : thermalState === "critical" ? `rgba(255, 113, 102, ${0.72 + heatPulse * 0.26})`
+        : `rgba(255, 181, 112, ${0.72 + heatPulse * 0.26})`;
+    labContext.lineWidth = 1.4;
+    labContext.beginPath();
+    labContext.arc(0, 0, anode.radius, 0, Math.PI * 2);
+    labContext.stroke();
+    labContext.fillStyle = thermalState === "stable" ? "rgba(125, 151, 255, 0.24)"
+      : thermalState === "critical" ? `rgba(255, 78, 69, ${0.16 + heatPulse * 0.19})`
+        : `rgba(255, 157, 74, ${0.15 + heatPulse * 0.17})`;
+    labContext.fill();
+    labContext.shadowBlur = 0;
+    labContext.strokeStyle = glow;
+    labContext.lineWidth = 2;
+    labContext.beginPath();
+    labContext.moveTo(-5, -3);
+    labContext.lineTo(5, 3);
+    labContext.moveTo(-5, 3);
+    labContext.lineTo(5, -3);
+    labContext.stroke();
+    labContext.strokeStyle = thermalState === "stable" ? "rgba(195, 207, 255, 0.9)" : glow;
+    labContext.lineWidth = 1.5;
+    labContext.beginPath();
+    labContext.arc(0, 0, 14, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, temperature / rhythm.anodeFailureTemperature));
+    labContext.stroke();
+    labContext.restore();
+  });
+}
+
 function drawLaboratory(timestamp = 0) {
   const bounds = elements.labCanvas.getBoundingClientRect();
   if (!bounds.width || !bounds.height) return;
@@ -1182,6 +1354,7 @@ function drawLaboratory(timestamp = 0) {
 
   drawScanGates();
   drawHeatSources(timestamp);
+  if (dualLaneMode) drawMovingAnodes(timestamp);
 
   const beamGradient = labContext.createLinearGradient(506, 107, beamTargetX, beamTargetY);
   beamGradient.addColorStop(0, dualLaneMode ? "rgba(152, 172, 255, 0.12)" : "rgba(109, 255, 228, 0.12)");
@@ -1446,6 +1619,7 @@ elements.material.addEventListener("change", updateReadouts);
 elements.runToggle.addEventListener("click", () => setRunning(!running));
 elements.reset.addEventListener("click", () => startLevel("001"));
 elements.replayLevel.addEventListener("click", () => startLevel(sessionLevelId));
+elements.retryFailedLevel.addEventListener("click", () => startLevel(sessionLevelId));
 elements.victoryReplay.addEventListener("click", () => startLevel("001"));
 elements.victoryContinue.addEventListener("click", () => startLevel("002"));
 elements.victoryScreen.addEventListener("keydown", (event) => {
