@@ -66,7 +66,7 @@
 
         <section class="menu-view menu-subview" id="menu-levels" hidden aria-labelledby="levels-heading">
           <div class="subview-heading">
-            <p class="menu-kicker"><span class="kicker-pulse"></span> CAMPAIGN ARCHIVE <span class="kicker-divider">/</span> 03 OPERATIONS</p>
+            <p class="menu-kicker"><span class="kicker-pulse"></span> CAMPAIGN ARCHIVE <span class="kicker-divider">/</span> 04 OPERATIONS</p>
             <h2 id="levels-heading">Choose your <span>experiment.</span></h2>
             <p>Each run is a new signal waiting to be found.</p>
           </div>
@@ -79,6 +79,9 @@
             </button>
             <button class="level-card" id="level-003-card" type="button" data-level="003" disabled>
               <span class="level-number">03</span><span class="level-copy"><strong>EMP OVERLOAD</strong><small id="level-003-description">Complete Thermal Drift to unlock.</small></span><span class="level-meta" id="level-003-meta">LOCKED</span><span class="level-arrow">↗</span>
+            </button>
+            <button class="level-card" id="level-004-card" type="button" data-level="004" disabled>
+              <span class="level-number">04</span><span class="level-copy"><strong>TUNGSTEN REACTOR</strong><small id="level-004-description">Complete EMP Overload to unlock.</small></span><span class="level-meta" id="level-004-meta">LOCKED</span><span class="level-arrow">↗</span>
             </button>
           </div>
           <button class="menu-back-button" id="back-from-levels" type="button">← <span>BACK TO MAIN MENU</span></button>
@@ -93,7 +96,7 @@
           <div class="instruction-grid">
             <article><span>01</span><h3>Choose a run</h3><p>Select a level or start with Filament Basics to load a beginner detector preset.</p></article>
             <article><span>02</span><h3>Tune the detector</h3><p>Adjust drive current and incident power to change temperature and resistance.</p></article>
-            <article><span>03</span><h3>Clear and collect</h3><p>Aim along a source lane and lock each signal on the beat. Filament Basics adds timed shutters; Thermal Drift alternates its pulse between two lanes and preserves lock progress when you switch.</p></article>
+            <article><span>03</span><h3>Clear and collect</h3><p>Aim along a source lane and lock each signal on the beat. Filament Basics adds timed shutters; Thermal Drift alternates its pulse between two lanes. The Tungsten Reactor finale starts paused: rotate through three channels, then pause again to cool the core and recharge.</p></article>
           </div>
           <button class="menu-back-button" id="back-from-instructions" type="button">← <span>BACK TO MAIN MENU</span></button>
         </section>
@@ -166,7 +169,7 @@
       <section class="victory-screen" id="victory-screen" role="dialog" aria-modal="true" aria-labelledby="victory-title" hidden>
         <div class="victory-particles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="victory-panel">
-          <p class="victory-kicker"><span></span><span id="victory-kicker-text">CAMPAIGN MILESTONE · 01 / 03</span></p>
+          <p class="victory-kicker"><span></span><span id="victory-kicker-text">CAMPAIGN MILESTONE · 01 / 04</span></p>
           <h2 id="victory-title"><span id="victory-title-level">Filament basics</span> <span>complete.</span></h2>
           <p class="victory-message" id="victory-message">All three heat signatures identified. The next experiment is now available.</p>
           <div class="victory-score">
@@ -194,7 +197,7 @@
       <section class="defeat-screen" id="defeat-screen" role="dialog" aria-modal="true" aria-labelledby="defeat-title" hidden>
         <div class="victory-particles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="victory-panel defeat-panel">
-          <p class="victory-kicker defeat-kicker"><span></span> EXPERIMENT ABORTED · LEVEL 02</p>
+          <p class="victory-kicker defeat-kicker"><span></span> <span id="defeat-kicker">OPERATION 02 · FAILURE</span></p>
           <h2 id="defeat-title">Array failure.</h2>
           <p class="victory-message">Thermal containment was lost. Recover your data and recalibrate the chamber.</p>
           <div class="victory-score">
@@ -205,12 +208,12 @@
           <div class="victory-stats" aria-label="Run summary">
             <div><span>HEAT SOURCES</span><strong id="defeat-sources">00 / 04</strong></div>
             <div><span>RUN TIME</span><strong id="defeat-time">00:00</strong></div>
-            <div><span>ANODE STATE</span><strong>UNSTABLE</strong></div>
+            <div><span>CHAMBER STATE</span><strong>UNSTABLE</strong></div>
           </div>
           <p class="defeat-reason" id="defeat-reason" role="status">An overheated glass anode was struck.</p>
           <div class="victory-actions">
             <button class="defeat-menu" id="defeat-menu" type="button">RETURN TO MENU</button>
-            <button class="defeat-retry" id="defeat-retry" type="button">RESTART LEVEL 2 <span aria-hidden="true">↻</span></button>
+            <button class="defeat-retry" id="defeat-retry" type="button"><span id="defeat-retry-label">RETRY LEVEL 2</span><span aria-hidden="true">↻</span></button>
           </div>
         </div>
       </section>
@@ -319,6 +322,11 @@
             <span class="anode-temperature" id="anode-temperature-b" data-state="stable">B · 360 K</span>
             <span class="anode-temperature" id="anode-temperature-c" data-state="stable" hidden>C · 385 K</span>
             <span class="anode-warning" id="anode-warning" role="status" aria-live="polite" hidden></span>
+          </div>
+          <div class="reactor-telemetry" id="reactor-telemetry" aria-label="Tungsten reactor core temperature" hidden>
+            <div class="reactor-telemetry-heading"><span>REACTOR CORE</span><strong id="reactor-temperature">1080 K</strong></div>
+            <span class="reactor-temperature-meter" id="reactor-temperature-meter" role="progressbar" aria-label="Reactor core temperature" aria-valuemin="293" aria-valuemax="1750" aria-valuenow="1080" data-state="stable"><span id="reactor-temperature-bar"></span></span>
+            <span class="reactor-warning" id="reactor-warning" role="status" aria-live="polite" hidden></span>
           </div>
 
           <div class="readouts">

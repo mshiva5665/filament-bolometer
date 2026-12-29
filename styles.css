@@ -291,19 +291,25 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .run-icon { margin-right: 8px; }
 .lab-environment { height: 172px; position: relative; overflow: hidden; margin-bottom: 14px; border: 1px solid #2b3b43; border-radius: 3px; background: radial-gradient(ellipse at 62% 52%, #172c30 0, #10191f 46%, #10151b 100%); box-shadow: inset 0 0 28px #05080a88, 0 8px 25px #0002; cursor: crosshair; touch-action: pan-y; user-select: none; }
 .app-shell.is-emp-overload .lab-environment { border-color: #445b85; background: radial-gradient(ellipse at 57% 35%, #381a1c 0, #171b2d 46%, #0b121d 100%); box-shadow: inset 0 0 33px #070a1688, 0 0 22px #3b70c529; }
+.app-shell.is-tungsten-reactor .lab-environment { border-color: #95613d; background: radial-gradient(ellipse at 56% 32%, #4a2419 0, #1e1b1b 48%, #0e151b 100%); box-shadow: inset 0 0 36px #120b0888, 0 0 24px #e16c2630; }
 .lab-environment.is-emp-warning { border-color: #c05b42; box-shadow: inset 0 0 33px #ff432a44, 0 0 20px #ff542c66; animation: emp-warning 0.6s ease-in-out infinite alternate; }
 .lab-environment.is-emp-locked { border-color: #5fa9ed; box-shadow: inset 0 0 36px #318fff55, 0 0 22px #318fff77; }
 .lab-environment:focus-visible { outline: 2px solid #70cbb8; outline-offset: 3px; }
 .app-shell.is-emp-overload .lab-environment:focus-visible { outline-color: #65baff; }
+.app-shell.is-tungsten-reactor .lab-environment:focus-visible { outline-color: #ffc16b; }
 .lab-environment::after { position: absolute; inset: 0; background: linear-gradient(90deg, #0b1118ee 0%, #0b1118bb 22%, transparent 46%, transparent 78%, #0b111866 100%); content: ""; pointer-events: none; }
 .app-shell.is-emp-overload .lab-environment::after { background: linear-gradient(90deg, #0b1118e8 0%, #0b11189c 22%, transparent 46%, transparent 78%, #0b111866 100%); }
+.app-shell.is-tungsten-reactor .lab-environment::after { background: linear-gradient(90deg, #0b1118e8 0%, #0b11189c 20%, transparent 44%, transparent 78%, #0b111866 100%); }
 #lab-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .target-progress { min-height: 36px; display: grid; grid-template-columns: 132px minmax(80px, 1fr) auto; align-items: center; gap: 12px; margin: -2px 0 14px; padding: 7px 11px; border: 1px solid #25343a; border-radius: 2px; background: linear-gradient(100deg, #10181b, #0e1519); }
 .app-shell.is-emp-overload .target-progress { border-color: #49333a; background: linear-gradient(100deg, #1e171b, #111521); }
+.app-shell.is-tungsten-reactor .target-progress { border-color: #65452f; background: linear-gradient(100deg, #211913, #14181d); }
 .emp-status { min-height: 34px; display: flex; align-items: center; gap: 9px; margin: -2px 0 11px; padding: 6px 10px; border: 1px solid #5b3b3c; background: linear-gradient(100deg, #21191c, #141722); color: #aab9c8; font: 7px var(--mono); letter-spacing: .08em; }
 .emp-status[hidden] { display: none; }
 .emp-status-beacon { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: #65baff; box-shadow: 0 0 8px #65baff; }
 .emp-status strong { color: #a8d8ff; font-weight: 500; }
+.app-shell.is-tungsten-reactor .emp-status { border-color: #604632; background: linear-gradient(100deg, #241b15, #17181b); }
+.app-shell.is-tungsten-reactor .emp-status strong { color: #ffd28c; }
 .emp-countdown { min-width: 29px; color: #f6d39c; font-size: 9px; text-align: center; }
 .emp-status-detail { margin-left: auto; color: #9a9aac; text-align: right; }
 .emp-status[data-state="warning"] { border-color: #bd593d; background: linear-gradient(100deg, #301b1c, #20171b); animation: emp-warning .6s ease-in-out infinite alternate; }
@@ -315,10 +321,13 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .target-progress-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #77948d; font: 7px var(--mono); letter-spacing: .08em; white-space: nowrap; }
 .target-progress-head strong { color: #c7e7d8; font-weight: 500; }
 .app-shell.is-emp-overload .target-progress-head strong { color: #ffb37e; }
+.app-shell.is-tungsten-reactor .target-progress-head strong { color: #ffd28c; }
 .target-progress-meter { height: 5px; overflow: hidden; border: 1px solid #38514d; background: #080f12; }
 .app-shell.is-emp-overload .target-progress-meter { border-color: #47608b; }
+.app-shell.is-tungsten-reactor .target-progress-meter { border-color: #94603a; }
 .target-progress-meter > span { width: 0; height: 100%; display: block; background: linear-gradient(90deg, #5dc9a6, #b7f8c8); box-shadow: 0 0 8px #79efc2a8; transition: width .25s ease-out; }
 .app-shell.is-emp-overload .target-progress-meter > span { background: linear-gradient(90deg, #ff6638, #62bcff); box-shadow: 0 0 8px #52aaffaa; }
+.app-shell.is-tungsten-reactor .target-progress-meter > span { background: linear-gradient(90deg, #ed6334, #ffd078); box-shadow: 0 0 8px #ff9e4aaa; }
 .target-progress > small { color: #83a79a; font: 7px var(--mono); letter-spacing: .045em; white-space: nowrap; }
 .anode-telemetry { min-height: 29px; margin: -7px 0 14px; padding: 5px 9px; display: flex; flex-wrap: wrap; align-items: center; gap: 7px 13px; border: 1px solid #393449; background: linear-gradient(100deg, #151521, #11141d); }
 .app-shell.is-emp-overload .anode-telemetry { border-color: #485a7d; background: linear-gradient(100deg, #171b29, #14151e); }
@@ -328,6 +337,17 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .anode-temperature[data-state="warning"] { color: #ffc27f; text-shadow: 0 0 8px #ffad5544; }
 .anode-temperature[data-state="critical"] { color: #ff918b; text-shadow: 0 0 9px #ff625c66; }
 .anode-warning { margin-left: auto; color: #ffc17d; font: 7px var(--mono); letter-spacing: .04em; text-align: right; animation: status-pulse 1.2s ease-in-out infinite; }
+.app-shell.is-tungsten-reactor .anode-telemetry { border-color: #66503d; background: linear-gradient(100deg, #201914, #17181b); }
+.app-shell.is-tungsten-reactor .anode-telemetry-label { color: #e5a85f; }
+.reactor-telemetry { margin: -7px 0 14px; padding: 7px 9px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 12px; border: 1px solid #70462f; background: linear-gradient(100deg, #241811, #17181b); }
+.reactor-telemetry[hidden], .reactor-warning[hidden] { display: none; }
+.reactor-telemetry-heading { display: contents; color: #d4a66f; font: 7px var(--mono); letter-spacing: .09em; }
+.reactor-telemetry-heading strong { color: #ffd294; font-size: 9px; font-weight: 500; }
+.reactor-temperature-meter { height: 6px; grid-column: 1 / -1; overflow: hidden; border: 1px solid #78503a; background: #100f10; }
+.reactor-temperature-meter > span { width: 61%; height: 100%; display: block; background: linear-gradient(90deg, #d45632, #ffb959); box-shadow: 0 0 9px #ff8c48aa; transition: width .25s ease-out; }
+.reactor-temperature-meter[data-state="warning"] > span { background: linear-gradient(90deg, #ed592e, #ffb34e); }
+.reactor-temperature-meter[data-state="critical"] > span { background: linear-gradient(90deg, #ed3e2c, #ff7443); animation: status-pulse .65s ease-in-out infinite; }
+.reactor-warning { grid-column: 1 / -1; color: #ffad75; font: 7px var(--mono); letter-spacing: .045em; animation: status-pulse .9s ease-in-out infinite; }
 .anode-warning:empty { display: none; }
 .lab-caption { position: absolute; z-index: 1; top: 28px; left: 25px; pointer-events: none; }
 .lab-caption .eyebrow { color: #8ba4a6; }
@@ -345,6 +365,9 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .lab-environment.is-dual-lane .aim-reticle { border-color: #bac5ff; box-shadow: 0 0 10px #95a6ff66, inset 0 0 7px #95a6ff44; }
 .lab-environment.is-dual-lane .aim-reticle::before, .lab-environment.is-dual-lane .aim-reticle::after { background: #c0caff; }
 .lab-environment.is-dual-lane .aim-reticle span { background: #eef0ff; box-shadow: 0 0 7px #b7c2ff; }
+.lab-environment.is-tungsten-reactor .aim-reticle { border-color: #ffd18a; box-shadow: 0 0 11px #ff9b4b77, inset 0 0 7px #ff9b4b44; }
+.lab-environment.is-tungsten-reactor .aim-reticle::before, .lab-environment.is-tungsten-reactor .aim-reticle::after { background: #ffd18a; }
+.lab-environment.is-tungsten-reactor .aim-reticle span { background: #fff2ca; box-shadow: 0 0 8px #ffbc63; }
 .lab-environment.is-emp-overload .aim-reticle { border-color: #92caff; box-shadow: 0 0 11px #58aaff88, inset 0 0 7px #58aaff55; }
 .lab-environment.is-emp-overload .aim-reticle::before, .lab-environment.is-emp-overload .aim-reticle::after { background: #a6d7ff; }
 .lab-environment.is-emp-overload .aim-reticle span { background: #e8f7ff; box-shadow: 0 0 8px #83caff; }
@@ -353,6 +376,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 #aim-readout { color: #a4d9cd; white-space: nowrap; }
 .lab-environment.is-dual-lane #aim-readout { color: #bcc8ff; }
 .lab-environment.is-emp-overload #aim-readout { color: #91cfff; }
+.lab-environment.is-tungsten-reactor #aim-readout { color: #ffd18a; }
 .rhythm-readout { height: 15px; position: absolute; z-index: 2; bottom: 34px; left: 16px; display: flex; align-items: center; gap: 7px; pointer-events: none; }
 .rhythm-label, .rhythm-status { color: #779c95; font: 7px var(--mono); letter-spacing: .08em; }
 .rhythm-status { min-width: 33px; color: #86b8a8; text-align: right; }
@@ -374,6 +398,12 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .lab-environment.is-emp-overload .rhythm-window, .lab-environment.is-emp-overload .rhythm-track::after { border-color: #68baff; background: #348fff40; box-shadow: 3px 0 8px #4caaff55; }
 .lab-environment.is-emp-overload .rhythm-marker { background: #b9e7ff; box-shadow: 0 0 8px #69bdff, 0 0 15px #469fff; }
 .lab-environment.is-emp-overload .rhythm-readout.is-window .rhythm-status { color: #e1f5ff; text-shadow: 0 0 8px #68baff; }
+.app-shell.is-tungsten-reactor .lab-environment.is-dual-lane .rhythm-label,
+.app-shell.is-tungsten-reactor .lab-environment.is-dual-lane .rhythm-status { color: #edb66d; }
+.app-shell.is-tungsten-reactor .lab-environment.is-dual-lane .rhythm-track { border-color: #a46b40; }
+.app-shell.is-tungsten-reactor .lab-environment.is-dual-lane .rhythm-window,
+.app-shell.is-tungsten-reactor .lab-environment.is-dual-lane .rhythm-track::after { border-color: #ffc16b; background: #ff9a3d40; box-shadow: 3px 0 8px #ff9d4c55; }
+.app-shell.is-tungsten-reactor .lab-environment.is-dual-lane .rhythm-marker { background: #ffe3a6; box-shadow: 0 0 8px #ffbd62, 0 0 15px #ff853f; }
 .accuracy-feedback { position: absolute; z-index: 2; right: 13px; bottom: 35px; color: #89a49b; font: 7px var(--mono); letter-spacing: .09em; pointer-events: none; transition: color .15s, text-shadow .15s; }
 .accuracy-feedback[data-rating="PERFECT"] { color: #d5ff9d; text-shadow: 0 0 10px #d1ff825e; }
 .accuracy-feedback[data-rating="GREAT"] { color: #a5ffe0; text-shadow: 0 0 9px #71ffd455; }
@@ -387,12 +417,17 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .lab-environment.is-dual-lane .accuracy-feedback[data-rating="GOOD"] { color: #b9c8ff; text-shadow: 0 0 8px #839dff66; }
 .lab-environment.is-emp-overload .accuracy-feedback[data-rating="PERFECT"], .lab-environment.is-emp-overload .accuracy-feedback[data-rating="GREAT"] { color: #bce7ff; text-shadow: 0 0 9px #61baff88; }
 .lab-environment.is-emp-overload .accuracy-feedback[data-rating="MISS"] { color: #ff9e77; }
+.app-shell.is-tungsten-reactor .accuracy-feedback[data-rating="PERFECT"],
+.app-shell.is-tungsten-reactor .accuracy-feedback[data-rating="GREAT"] { color: #ffe2a5; text-shadow: 0 0 9px #ffb55588; }
 .scan-toggle { min-width: 108px; height: 25px; position: absolute; z-index: 3; right: 13px; bottom: 7px; padding: 0 8px; display: flex; align-items: center; gap: 6px; border: 1px solid #71c5b16b; border-radius: 2px; background: #091414e8; color: #a4cfc4; font: 7px var(--mono); letter-spacing: .06em; cursor: pointer; transition: color .2s, border-color .2s, box-shadow .2s; }
 .lab-environment.is-dual-lane .scan-toggle { border-color: #8a94e677; background: #0e1122e8; color: #c2cbff; }
 .lab-environment.is-dual-lane .scan-toggle[aria-pressed="true"] .scan-status-dot { background: #aab6ff; box-shadow: 0 0 8px #aab6ff; }
 .lab-environment.is-emp-overload .scan-toggle { border-color: #547db0; background: #0b1424e8; color: #a9d8ff; }
 .lab-environment.is-emp-overload .scan-toggle[aria-pressed="true"] .scan-status-dot { background: #66baff; box-shadow: 0 0 8px #66baff; }
 .lab-environment.is-emp-overload .scan-toggle[aria-pressed="true"] .scan-toggle-state { color: #9ed7ff; }
+.lab-environment.is-tungsten-reactor .scan-toggle { border-color: #94603a; background: #17110de8; color: #ffd18a; }
+.lab-environment.is-tungsten-reactor .scan-toggle[aria-pressed="true"] .scan-status-dot { background: #ffb452; box-shadow: 0 0 8px #ffb452; }
+.lab-environment.is-tungsten-reactor .scan-toggle[aria-pressed="true"] .scan-toggle-state { color: #ffd38a; }
 .scan-toggle:hover, .scan-toggle:focus-visible { border-color: #92f5df; outline: none; color: #defff5; box-shadow: 0 0 12px #55d9bd36; }
 .scan-toggle:disabled, .run-button:disabled { opacity: .55; cursor: not-allowed; }
 .scan-status-dot { width: 5px; height: 5px; flex: 0 0 5px; border-radius: 50%; background: #71827d; }

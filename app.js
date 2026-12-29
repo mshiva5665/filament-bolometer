@@ -115,6 +115,60 @@ const levels = {
       { x: 410, y: 162 },
       { x: 610, y: 162 }
     ]
+  },
+  "004": {
+    name: "Tungsten Reactor",
+    experimentTag: "EXPERIMENT 004 · FINAL SCAN",
+    experimentIntro: "The final scan: find six shifting signatures inside a giant tungsten reactor while its core, cooling anodes, power cell, and EMP shielding approach critical limits.",
+    arrayLabel: "TUNGSTEN CORE ARRAY / CHANNELS 01–03",
+    chamberLabel: "LEVEL 04 / TUNGSTEN REACTOR",
+    chamberTitle: "Tungsten reactor",
+    chamberDetail: "6 HIDDEN SOURCES · 3 CHANNELS · CORE REDLINE",
+    canvasDescription: "Giant glowing tungsten reactor with three scan channels, six hidden heat sources, moving cooling anodes, and a pulsing redline core",
+    controlsDescription: "Final bolometer scan. The beam starts paused. Use Up and Down to cycle three channels, Left and Right to aim, or move the mouse. Scan in short bursts, pause to recharge the limited sensor reserve and cool the reactor, avoid hot moving anodes, and watch the critical core-temperature warning.",
+    sensorHint: "FINAL SCAN · MANAGE HEAT / RECHARGE",
+    rhythmDescription: "Final high-speed three-channel scan pattern",
+    drive: 98,
+    irradiance: 94,
+    material: "tungsten",
+    laneYs: [66, 114, 162],
+    lanePattern: [0, 2, 1, 2, 0, 1, 2, 0],
+    laneTolerance: 10,
+    startScanEnabled: false,
+    movingTargets: true,
+    retainLockProgressOnPause: true,
+    targetMinX: 326,
+    targetMaxX: 680,
+    targetMoveInterval: { min: 0.65, max: 1.2 },
+    targetMoveSpeed: { min: 90, max: 140 },
+    sensorEnergyCapacity: 60,
+    sensorEnergyDrainRate: 2.2,
+    sensorEnergyRechargeRate: 0.9,
+    empPulseInterval: 12,
+    empWarningDuration: 3,
+    empLockDuration: 4,
+    anodeInitialTemperature: 405,
+    anodeWarningTemperature: 480,
+    anodeCriticalTemperature: 550,
+    anodeFailureTemperature: 630,
+    reactorInitialTemperature: 1080,
+    reactorWarningTemperature: 1450,
+    reactorCriticalTemperature: 1600,
+    reactorFailureTemperature: 1750,
+    reactorHeatRate: 26,
+    reactorCoolingRate: 20,
+    beatDuration: 720,
+    hitWindow: 0.1,
+    lockBeats: 4,
+    accuracy: { perfect: 5, great: 12, good: 20 },
+    sources: [
+      { x: 365, y: 66 },
+      { x: 565, y: 66 },
+      { x: 420, y: 114 },
+      { x: 620, y: 114 },
+      { x: 380, y: 162 },
+      { x: 600, y: 162 }
+    ]
   }
 };
 
@@ -161,13 +215,21 @@ const elements = {
   defeatSources: document.querySelector("#defeat-sources"),
   defeatTime: document.querySelector("#defeat-time"),
   defeatReason: document.querySelector("#defeat-reason"),
+  defeatKicker: document.querySelector("#defeat-kicker"),
+  defeatTitle: document.querySelector("#defeat-title"),
   defeatRetry: document.querySelector("#defeat-retry"),
+  defeatRetryLabel: document.querySelector("#defeat-retry-label"),
   defeatMenu: document.querySelector("#defeat-menu"),
   anodeTelemetry: document.querySelector("#anode-telemetry"),
   anodeTemperatureA: document.querySelector("#anode-temperature-a"),
   anodeTemperatureB: document.querySelector("#anode-temperature-b"),
   anodeTemperatureC: document.querySelector("#anode-temperature-c"),
   anodeWarning: document.querySelector("#anode-warning"),
+  reactorTelemetry: document.querySelector("#reactor-telemetry"),
+  reactorTemperature: document.querySelector("#reactor-temperature"),
+  reactorTemperatureMeter: document.querySelector("#reactor-temperature-meter"),
+  reactorTemperatureBar: document.querySelector("#reactor-temperature-bar"),
+  reactorWarning: document.querySelector("#reactor-warning"),
   replayLevel: document.querySelector("#replay-level"),
   victoryScreen: document.querySelector("#victory-screen"),
   victoryScore: document.querySelector("#victory-score"),
@@ -193,6 +255,9 @@ const elements = {
   level3Card: document.querySelector("#level-003-card"),
   level3Meta: document.querySelector("#level-003-meta"),
   level3Description: document.querySelector("#level-003-description"),
+  level4Card: document.querySelector("#level-004-card"),
+  level4Meta: document.querySelector("#level-004-meta"),
+  level4Description: document.querySelector("#level-004-description"),
   gameAnnouncement: document.querySelector("#game-announcement"),
   rhythmReadout: document.querySelector(".rhythm-readout"),
   rhythmMarker: document.querySelector("#rhythm-marker"),
@@ -278,10 +343,12 @@ let levelCompleted = false;
 let levelFailed = false;
 let level2Unlocked = false;
 let level3Unlocked = false;
+let level4Unlocked = false;
 let completionBonus = 0;
 let victoryReplayLevelId = "001";
 let victoryContinueLevelId = "002";
 let anodeTemperatures = [];
+let reactorTemperature = ambientTemperature;
 let empPulseCountdown = 0;
 let empLockRemaining = 0;
 let empLockedSwitch = null;
@@ -296,9 +363,11 @@ let ambientOscillators = [];
 
 const level2UnlockStorageKey = "filament.level2-unlocked";
 const level3UnlockStorageKey = "filament.level3-unlocked";
+const level4UnlockStorageKey = "filament.level4-unlocked";
 try {
   level2Unlocked = window.localStorage.getItem(level2UnlockStorageKey) === "true";
   level3Unlocked = level2Unlocked && window.localStorage.getItem(level3UnlockStorageKey) === "true";
+  level4Unlocked = level3Unlocked && window.localStorage.getItem(level4UnlockStorageKey) === "true";
 } catch (error) {
   console.error("Unable to read campaign unlock progress.", error);
 }
@@ -328,6 +397,15 @@ function updateLevelUnlockState() {
     ? "Level 3, EMP Overload, unlocked"
     : "Level 3, EMP Overload, locked. Complete Thermal Drift to unlock.");
   elements.level3Card.classList.toggle("is-unlocked", level3Unlocked);
+  elements.level4Card.disabled = !level4Unlocked;
+  elements.level4Meta.textContent = level4Unlocked ? "FINAL SCAN" : "LOCKED";
+  elements.level4Description.textContent = level4Unlocked
+    ? "Six moving signatures inside the tungsten core redline."
+    : "Complete EMP Overload to unlock.";
+  elements.level4Card.setAttribute("aria-label", level4Unlocked
+    ? "Level 4, Tungsten Reactor, unlocked"
+    : "Level 4, Tungsten Reactor, locked. Complete EMP Overload to unlock.");
+  elements.level4Card.classList.toggle("is-unlocked", level4Unlocked);
 }
 
 function unlockLevel2() {
@@ -351,6 +429,18 @@ function unlockLevel3() {
   } catch (error) {
     elements.victoryUnlockStatus.textContent = "LEVEL 03 UNLOCKED FOR THIS SESSION";
     console.error("Unable to save the Level 3 campaign unlock.", error);
+  }
+}
+
+function unlockLevel4() {
+  level4Unlocked = true;
+  updateLevelUnlockState();
+  try {
+    window.localStorage.setItem(level4UnlockStorageKey, "true");
+    elements.victoryUnlockStatus.textContent = "LEVEL 04 UNLOCKED · PROGRESS SAVED";
+  } catch (error) {
+    elements.victoryUnlockStatus.textContent = "LEVEL 04 UNLOCKED FOR THIS SESSION";
+    console.error("Unable to save the Level 4 campaign unlock.", error);
   }
 }
 
@@ -425,6 +515,34 @@ function updateAnodeTelemetry() {
   if (elements.anodeWarning.textContent !== warning) elements.anodeWarning.textContent = warning;
 }
 
+function updateReactorTelemetry() {
+  const level = levels[sessionLevelId];
+  const hasReactor = Boolean(level.reactorInitialTemperature);
+  elements.reactorTelemetry.hidden = !hasReactor;
+  if (!hasReactor) {
+    elements.reactorWarning.hidden = true;
+    return;
+  }
+
+  const thermalState = reactorTemperature >= level.reactorCriticalTemperature ? "critical"
+    : reactorTemperature >= level.reactorWarningTemperature ? "warning" : "stable";
+  const temperature = Math.round(reactorTemperature);
+  const fill = Math.min(100, (reactorTemperature / level.reactorFailureTemperature) * 100);
+  elements.reactorTemperature.textContent = `${temperature} K`;
+  elements.reactorTemperatureBar.style.width = `${fill}%`;
+  elements.reactorTemperatureMeter.setAttribute("aria-valuenow", String(temperature));
+  elements.reactorTemperatureMeter.setAttribute("aria-valuemax", String(level.reactorFailureTemperature));
+  elements.reactorTemperatureMeter.dataset.state = thermalState;
+
+  const warning = thermalState === "critical"
+    ? `CRITICAL CORE · ${temperature} K · PAUSE TO COOL`
+    : thermalState === "warning"
+      ? `CORE TEMPERATURE RISING · ${temperature} K`
+      : "";
+  elements.reactorWarning.hidden = !warning;
+  if (elements.reactorWarning.textContent !== warning) elements.reactorWarning.textContent = warning;
+}
+
 function getMovingAnodePosition(timestamp, laneIndex) {
   const rhythm = levels[sessionLevelId];
   const elapsed = Math.max(0, (timestamp - levelStartedAt) / 1000);
@@ -460,8 +578,24 @@ function updateAnodeTemperatures(elapsed) {
   return false;
 }
 
+function updateReactorTemperature(elapsed) {
+  const level = levels[sessionLevelId];
+  if (!level.reactorInitialTemperature) return false;
+
+  const temperatureDelta = scanEnabled ? level.reactorHeatRate : -level.reactorCoolingRate;
+  reactorTemperature = Math.max(ambientTemperature, reactorTemperature + temperatureDelta * elapsed);
+  updateReactorTelemetry();
+  if (reactorTemperature >= level.reactorFailureTemperature) {
+    failLevel(`Tungsten reactor core reached ${Math.round(reactorTemperature)} K`);
+    return true;
+  }
+  return false;
+}
+
 function isEmpSwitchLocked(switchName) {
-  return sessionLevelId === "003" && empLockRemaining > 0 && empLockedSwitch === switchName;
+  return Boolean(levels[sessionLevelId].empPulseInterval)
+    && empLockRemaining > 0
+    && empLockedSwitch === switchName;
 }
 
 function updateEmpStatus() {
@@ -644,14 +778,14 @@ function processGlassAnodeCollision(timestamp, rhythm) {
 
 function processRhythmPulse(timestamp, beatIndex = Math.floor(rhythmElapsed / levels[sessionLevelId].beatDuration)) {
   if (levelFailed || levelCompleted) return;
+  const rhythm = levels[sessionLevelId];
   if (!scanEnabled || sensorEnergy <= 0) {
-    resetLaneLockProgress(levels[sessionLevelId]);
+    if (!rhythm.retainLockProgressOnPause) resetLaneLockProgress(rhythm);
     setAccuracyFeedback("SCAN OFF", "SCAN OFF · HOLD");
     lastAccuracyEvent = { x: sensorAim.x, y: sensorAim.y, label: "SCAN OFF", at: timestamp };
     return;
   }
 
-  const rhythm = levels[sessionLevelId];
   if (processGlassAnodeCollision(timestamp, rhythm)) return;
 
   const expectedLane = getPatternLaneIndex(beatIndex, rhythm);
@@ -754,17 +888,24 @@ function updateVictorySummary() {
   elements.victoryClearanceScore.textContent = (shutterRewards + completionBonus).toLocaleString("en-US");
 }
 
-function showCampaignVictory(nextLevelId) {
+function showCampaignVictory(nextLevelId = null) {
   const levelNumber = String(Number(sessionLevelId)).padStart(2, "0");
-  const nextLevelNumber = String(Number(nextLevelId)).padStart(2, "0");
+  const campaignSize = String(Object.keys(levels).length).padStart(2, "0");
+  const campaignComplete = nextLevelId === null;
+  const nextLevelNumber = campaignComplete ? null : String(Number(nextLevelId)).padStart(2, "0");
   const sourceCount = heatSources.length;
   victoryReplayLevelId = sessionLevelId;
   victoryContinueLevelId = nextLevelId;
-  elements.victoryKickerText.textContent = `CAMPAIGN MILESTONE · ${levelNumber} / 03`;
+  elements.victoryKickerText.textContent = campaignComplete
+    ? `CAMPAIGN COMPLETE · ${levelNumber} / ${campaignSize}`
+    : `CAMPAIGN MILESTONE · ${levelNumber} / ${campaignSize}`;
   elements.victoryTitleLevel.textContent = levels[sessionLevelId].name;
-  elements.victoryMessage.textContent = `All ${sourceCount} heat signatures identified. Level ${Number(nextLevelId)} is now unlocked.`;
+  elements.victoryMessage.textContent = campaignComplete
+    ? `All ${sourceCount} final heat signatures identified. The tungsten reactor is stable. Campaign data archive complete.`
+    : `All ${sourceCount} heat signatures identified. Level ${Number(nextLevelId)} is now unlocked.`;
   elements.victoryReplayLabel.textContent = `REPLAY LEVEL ${Number(sessionLevelId)}`;
-  elements.victoryContinueLabel.textContent = `CONTINUE TO LEVEL ${nextLevelNumber}`;
+  elements.victoryContinueLabel.textContent = campaignComplete ? "RETURN TO MENU" : `CONTINUE TO LEVEL ${nextLevelNumber}`;
+  if (campaignComplete) elements.victoryUnlockStatus.textContent = "ALL OPERATIONS COMPLETE · DATA ARCHIVE SECURED";
   updateVictorySummary();
   elements.victoryScreen.hidden = false;
   elements.victoryContinue.focus({ preventScroll: true });
@@ -775,7 +916,7 @@ function completeLevel() {
   if (!heatSources.every((source) => source.detected)
     || !(levels[sessionLevelId].gates || []).every((gate) => gate.cleared)) return;
   levelCompleted = true;
-  completionBonus = sessionLevelId === "002" ? 500 : 0;
+  completionBonus = sessionLevelId === "002" ? 500 : sessionLevelId === "004" ? 1000 : 0;
   score += completionBonus;
   const gates = levels[sessionLevelId].gates || [];
   const clearance = gates.length ? ` · ${gates.length}/${gates.length} SHUTTERS CLEARED` : "";
@@ -788,8 +929,11 @@ function completeLevel() {
   } else if (sessionLevelId === "002") {
     unlockLevel3();
     showCampaignVictory("003");
+  } else if (sessionLevelId === "003") {
+    unlockLevel4();
+    showCampaignVictory("004");
   } else {
-    elements.missionComplete.hidden = false;
+    showCampaignVictory();
   }
   setRunning(false);
   elements.runToggle.disabled = true;
@@ -807,6 +951,10 @@ function failLevel(reason) {
   elements.defeatSources.textContent = `${String(detectedCount).padStart(2, "0")} / ${String(heatSources.length).padStart(2, "0")}`;
   elements.defeatTime.textContent = `${minutes}:${seconds}`;
   elements.defeatReason.textContent = reason;
+  const levelNumber = String(Number(sessionLevelId)).padStart(2, "0");
+  elements.defeatKicker.textContent = `OPERATION ${levelNumber} · FAILURE`;
+  elements.defeatTitle.textContent = `${levels[sessionLevelId].name} failure.`;
+  elements.defeatRetryLabel.textContent = `RETRY LEVEL ${Number(sessionLevelId)}`;
   elements.defeatScreen.hidden = false;
   elements.gameAnnouncement.textContent = `Level failed. ${reason}. Retry the experiment after adjusting the scan.`;
   setRunning(false);
@@ -835,6 +983,7 @@ function updateGameState() {
   updateMovingHeatTargets(elapsed);
   updateEmpSystem(elapsed);
   if (updateAnodeTemperatures(elapsed)) return;
+  if (updateReactorTemperature(elapsed)) return;
 
   const beatIndex = Math.floor(rhythmElapsed / levels[sessionLevelId].beatDuration);
   if (beatIndex > lastBeatIndex) {
@@ -843,7 +992,7 @@ function updateGameState() {
   }
   updateRhythmReadout();
 
-  if (sensorEnergy > 0) {
+  if (sensorEnergy > 0 && !levels[sessionLevelId].retainLockProgressOnPause) {
     heatSources.forEach((source) => {
       if (!source.detected && !scanEnabled) source.lockHits = 0;
     });
@@ -897,7 +1046,9 @@ function startLevel(levelId) {
     console.error("Cannot start an unknown laboratory level.", levelId);
     return;
   }
-  if ((levelId === "002" && !level2Unlocked) || (levelId === "003" && !level3Unlocked)) return;
+  if ((levelId === "002" && !level2Unlocked)
+    || (levelId === "003" && !level3Unlocked)
+    || (levelId === "004" && !level4Unlocked)) return;
 
   elements.menuScreen.hidden = true;
   elements.appShell.hidden = false;
@@ -915,6 +1066,7 @@ function startLevel(levelId) {
   score = 0;
   completionBonus = 0;
   sensorEnergy = level.sensorEnergyCapacity || 100;
+  reactorTemperature = level.reactorInitialTemperature || ambientTemperature;
   empPulseCountdown = level.empPulseInterval || 0;
   empLockRemaining = 0;
   empLockedSwitch = null;
@@ -922,6 +1074,8 @@ function startLevel(levelId) {
   levelCompleted = false;
   levelFailed = false;
   anodeTemperatures = level.anodeInitialTemperature ? level.laneYs.map(() => level.anodeInitialTemperature) : [];
+  updateAnodeTelemetry();
+  updateReactorTelemetry();
   levelStartedAt = performance.now();
   sensorAim.x = level.laneTolerance ? heatSources[0].x : 760;
   sensorAim.y = level.laneTolerance ? heatSources[0].y : 52;
@@ -932,7 +1086,9 @@ function startLevel(levelId) {
   elements.sensorControls.setAttribute("aria-label", level.controlsDescription);
   elements.sensorControls.classList.toggle("is-dual-lane", Boolean(level.laneYs));
   elements.sensorControls.classList.toggle("is-emp-overload", levelId === "003");
+  elements.sensorControls.classList.toggle("is-tungsten-reactor", levelId === "004");
   elements.appShell.classList.toggle("is-emp-overload", levelId === "003");
+  elements.appShell.classList.toggle("is-tungsten-reactor", levelId === "004");
   elements.sensorInstructions.textContent = level.sensorHint;
   elements.rhythmTrack.setAttribute("aria-label", level.rhythmDescription);
   sensorAngle = 0;
@@ -954,7 +1110,7 @@ function startLevel(levelId) {
   elements.runToggle.disabled = false;
   elements.scanToggle.disabled = false;
   updateAimReadout();
-  setScanEnabled(true);
+  setScanEnabled(level.startScanEnabled !== false);
   setRunning(true);
   lastGameTick = performance.now();
   updateReadouts();
@@ -1069,7 +1225,7 @@ function setScanEnabled(enabled) {
   elements.scanToggle.setAttribute("aria-label", scanEnabled ? "Pause scanning beam" : "Resume scanning beam");
   elements.scanState.textContent = scanEnabled ? "ON" : "OFF";
   elements.scanToggle.disabled = levelCompleted || levelFailed || isEmpSwitchLocked("scan");
-  if (!scanEnabled && running && !levelCompleted) {
+  if (!scanEnabled && running && !levelCompleted && !levels[sessionLevelId].retainLockProgressOnPause) {
     heatSources.forEach((source) => {
       if (!source.detected) source.lockHits = 0;
     });
@@ -1191,27 +1347,31 @@ function drawScanGates() {
 function drawHeatSources(timestamp) {
   const dualLaneMode = Boolean(levels[sessionLevelId].laneYs);
   const empOverloadMode = sessionLevelId === "003";
+  const reactorMode = sessionLevelId === "004";
   heatSources.forEach((source, index) => {
     if (!source.detected && source.lockHits === 0) return;
 
     const age = source.detected ? Math.max(0, timestamp - source.detectedAt) : 0;
     const pulse = 0.65 + (Math.sin(timestamp / 270 + index) + 1) * 0.15;
     const lockProgress = source.lockHits / levels[sessionLevelId].lockBeats;
-    const detectedColor = empOverloadMode ? "#b8e8ff" : dualLaneMode ? "#c9d7ff" : "#a2ffe0";
-    const activeColor = empOverloadMode ? "#ff9b58" : dualLaneMode ? "#d2c6ff" : "#ffd195";
-    const detectedGlow = empOverloadMode ? "#55baff" : dualLaneMode ? "#9fb5ff" : "#73f9c9";
-    const activeGlow = empOverloadMode ? "#ff5a2e" : dualLaneMode ? "#a88aff" : "#ffb56e";
+    const detectedColor = empOverloadMode ? "#b8e8ff" : reactorMode ? "#fff0b2" : dualLaneMode ? "#c9d7ff" : "#a2ffe0";
+    const activeColor = empOverloadMode ? "#ff9b58" : reactorMode ? "#ffb85c" : dualLaneMode ? "#d2c6ff" : "#ffd195";
+    const detectedGlow = empOverloadMode ? "#55baff" : reactorMode ? "#ffcc65" : dualLaneMode ? "#9fb5ff" : "#73f9c9";
+    const activeGlow = empOverloadMode ? "#ff5a2e" : reactorMode ? "#ff7432" : dualLaneMode ? "#a88aff" : "#ffb56e";
     const glowRadius = source.detected ? dualLaneMode ? 23 : 19 : 8 + lockProgress * 12;
     const glow = labContext.createRadialGradient(source.x, source.y, 1, source.x, source.y, glowRadius);
     glow.addColorStop(0, source.detected
       ? empOverloadMode ? "rgba(155, 220, 255, 0.98)"
+        : reactorMode ? "rgba(255, 233, 164, 0.98)"
         : dualLaneMode ? "rgba(172, 196, 255, 0.98)" : "rgba(146, 255, 224, 0.96)"
       : empOverloadMode
         ? `rgba(255, 132, 68, ${0.08 + lockProgress * 0.78})`
+        : reactorMode ? `rgba(255, 175, 65, ${0.08 + lockProgress * 0.78})`
         : dualLaneMode
         ? `rgba(169, 139, 255, ${0.08 + lockProgress * 0.78})`
         : `rgba(255, 184, 108, ${0.08 + lockProgress * 0.72})`);
     glow.addColorStop(1, empOverloadMode ? "rgba(59, 142, 255, 0)"
+      : reactorMode ? "rgba(255, 92, 36, 0)"
       : dualLaneMode ? "rgba(111, 142, 255, 0)" : "rgba(255, 156, 91, 0)");
     labContext.save();
     labContext.globalCompositeOperation = "lighter";
@@ -1228,28 +1388,29 @@ function drawHeatSources(timestamp) {
 
     if (source.detected) {
       const ringCount = dualLaneMode || empOverloadMode ? 4 : 3;
-      const ringDuration = dualLaneMode ? 1050 : empOverloadMode ? 900 : 800;
+      const ringDuration = reactorMode ? 1150 : dualLaneMode ? 1050 : empOverloadMode ? 900 : 800;
       for (let ring = 0; ring < ringCount; ring += 1) {
         const wave = (age / ringDuration + ring / ringCount) % 1;
         labContext.beginPath();
-        labContext.arc(source.x, source.y, 6 + wave * (dualLaneMode ? 48 : 38), 0, Math.PI * 2);
+        labContext.arc(source.x, source.y, 6 + wave * (reactorMode ? 54 : dualLaneMode ? 48 : 38), 0, Math.PI * 2);
         labContext.strokeStyle = empOverloadMode
           ? `rgba(89, 181, 255, ${(1 - wave) * 0.88})`
+          : reactorMode ? `rgba(255, 202, 102, ${(1 - wave) * 0.88})`
           : dualLaneMode
           ? `rgba(147, 176, 255, ${(1 - wave) * 0.82})`
           : `rgba(123, 255, 218, ${(1 - wave) * 0.8})`;
         labContext.lineWidth = 1.5;
-        labContext.shadowColor = empOverloadMode ? "#4eabff" : dualLaneMode ? "#91adff" : "#80ffdb";
+        labContext.shadowColor = empOverloadMode ? "#4eabff" : reactorMode ? "#ffb94f" : dualLaneMode ? "#91adff" : "#80ffdb";
         labContext.shadowBlur = 8;
         labContext.stroke();
       }
-      const rewardDuration = dualLaneMode ? 1550 : empOverloadMode ? 1450 : 1250;
+      const rewardDuration = reactorMode ? 1600 : dualLaneMode ? 1550 : empOverloadMode ? 1450 : 1250;
       if (age < rewardDuration) {
         labContext.globalCompositeOperation = "source-over";
         labContext.globalAlpha = 1 - age / rewardDuration;
-        labContext.fillStyle = empOverloadMode ? "#c5edff" : dualLaneMode ? "#e1e8ff" : "#ccffed";
+        labContext.fillStyle = empOverloadMode ? "#c5edff" : reactorMode ? "#fff0bf" : dualLaneMode ? "#e1e8ff" : "#ccffed";
         labContext.font = "bold 17px monospace";
-        labContext.shadowColor = empOverloadMode ? "#55baff" : dualLaneMode ? "#93aaff" : "#68ffcf";
+        labContext.shadowColor = empOverloadMode ? "#55baff" : reactorMode ? "#ffab43" : dualLaneMode ? "#93aaff" : "#68ffcf";
         labContext.shadowBlur = 9;
         labContext.fillText(`+${source.detectedReward}`, source.x + 10, source.y - 12 - age / rewardDuration * 16);
       }
@@ -1258,6 +1419,7 @@ function drawHeatSources(timestamp) {
       labContext.arc(source.x, source.y, 5 + lockProgress * 11, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * lockProgress);
       labContext.strokeStyle = empOverloadMode
         ? `rgba(116, 202, 255, ${pulse})`
+        : reactorMode ? `rgba(255, 218, 138, ${pulse})`
         : dualLaneMode
         ? `rgba(199, 185, 255, ${pulse})`
         : `rgba(255, 210, 145, ${pulse})`;
@@ -1271,15 +1433,16 @@ function drawHeatSources(timestamp) {
 function drawRhythmEffects(timestamp) {
   const rhythm = levels[sessionLevelId];
   const empOverloadMode = sessionLevelId === "003";
+  const reactorMode = sessionLevelId === "004";
   const beatDuration = rhythm.beatDuration;
   const phase = (rhythmElapsed % beatDuration) / beatDuration;
   labContext.save();
   if (rhythm.laneYs) {
     const scheduledLane = getScheduledLaneIndex(rhythm);
-    const lanePulseColor = empOverloadMode ? "82, 183, 255" : "198, 204, 255";
-    const laneIdleColor = empOverloadMode ? "75, 133, 198" : "148, 172, 255";
-    const laneScheduledShadow = empOverloadMode ? "#69bdff" : "#bec5ff";
-    const laneIdleShadow = empOverloadMode ? "#3379c9" : "#778aff";
+    const lanePulseColor = empOverloadMode ? "82, 183, 255" : reactorMode ? "255, 188, 76" : "198, 204, 255";
+    const laneIdleColor = empOverloadMode ? "75, 133, 198" : reactorMode ? "184, 111, 55" : "148, 172, 255";
+    const laneScheduledShadow = empOverloadMode ? "#69bdff" : reactorMode ? "#ffbf62" : "#bec5ff";
+    const laneIdleShadow = empOverloadMode ? "#3379c9" : reactorMode ? "#b45a31" : "#778aff";
     rhythm.laneYs.forEach((laneY, index) => {
       const isScheduledLane = index === scheduledLane;
       const lanePhase = isScheduledLane ? phase : (phase + 0.42) % 1;
@@ -1313,12 +1476,14 @@ function drawRhythmEffects(timestamp) {
       labContext.globalAlpha = 1 - age / 800;
       labContext.fillStyle = empOverloadMode
         ? lastAccuracyEvent.label.startsWith("+") ? "#e4f5ff" : "#ffbd8b"
+        : reactorMode
+          ? lastAccuracyEvent.label.startsWith("+") ? "#fff1bf" : "#ffc181"
         : lastAccuracyEvent.label.startsWith("+")
           ? dualLaneMode ? "#e5eaff" : "#dcffae"
           : dualLaneMode ? "#c5ceff" : "#c2fff0";
       labContext.font = "bold 10px monospace";
       labContext.textAlign = "center";
-      labContext.shadowColor = empOverloadMode ? "#54baff" : dualLaneMode ? "#9caaff" : "#65f5ce";
+      labContext.shadowColor = empOverloadMode ? "#54baff" : reactorMode ? "#ffad46" : dualLaneMode ? "#9caaff" : "#65f5ce";
       labContext.shadowBlur = 9;
       labContext.fillText(lastAccuracyEvent.label, lastAccuracyEvent.x, lastAccuracyEvent.y - 17 - age / 800 * 13);
     }
@@ -1407,13 +1572,14 @@ function drawDualLaneChambers(driveFraction, timestamp) {
 function drawMovingAnodes(timestamp) {
   const rhythm = levels[sessionLevelId];
   const empOverloadMode = sessionLevelId === "003";
+  const reactorMode = sessionLevelId === "004";
   rhythm.laneYs.forEach((laneY, index) => {
     const anode = getMovingAnodePosition(timestamp, index);
     const temperature = anodeTemperatures[index];
     const thermalState = temperature >= rhythm.anodeCriticalTemperature ? "critical"
       : temperature >= rhythm.anodeWarningTemperature ? "warning" : "stable";
     const glow = thermalState === "critical" ? "#ff625c"
-      : thermalState === "warning" ? "#ffad55" : empOverloadMode ? "#67baff" : "#a8c3ff";
+      : thermalState === "warning" ? "#ffad55" : empOverloadMode ? "#67baff" : reactorMode ? "#ffbd62" : "#a8c3ff";
     const heatPulse = thermalState === "stable" ? 0 : (Math.sin(timestamp / 145) + 1) * 0.5;
 
     labContext.save();
@@ -1422,7 +1588,7 @@ function drawMovingAnodes(timestamp) {
     labContext.shadowColor = glow;
     labContext.shadowBlur = 8 + heatPulse * 9;
     labContext.strokeStyle = thermalState === "stable"
-      ? empOverloadMode ? "rgba(151, 211, 255, 0.86)" : "rgba(191, 207, 255, 0.82)"
+      ? empOverloadMode ? "rgba(151, 211, 255, 0.86)" : reactorMode ? "rgba(255, 211, 136, 0.86)" : "rgba(191, 207, 255, 0.82)"
       : thermalState === "critical" ? `rgba(255, 113, 102, ${0.72 + heatPulse * 0.26})`
         : `rgba(255, 181, 112, ${0.72 + heatPulse * 0.26})`;
     labContext.lineWidth = 1.4;
@@ -1430,7 +1596,7 @@ function drawMovingAnodes(timestamp) {
     labContext.arc(0, 0, anode.radius, 0, Math.PI * 2);
     labContext.stroke();
     labContext.fillStyle = thermalState === "stable"
-      ? empOverloadMode ? "rgba(65, 152, 255, 0.24)" : "rgba(125, 151, 255, 0.24)"
+      ? empOverloadMode ? "rgba(65, 152, 255, 0.24)" : reactorMode ? "rgba(255, 154, 63, 0.22)" : "rgba(125, 151, 255, 0.24)"
       : thermalState === "critical" ? `rgba(255, 78, 69, ${0.16 + heatPulse * 0.19})`
         : `rgba(255, 157, 74, ${0.15 + heatPulse * 0.17})`;
     labContext.fill();
@@ -1443,7 +1609,9 @@ function drawMovingAnodes(timestamp) {
     labContext.moveTo(-5, 3);
     labContext.lineTo(5, -3);
     labContext.stroke();
-    labContext.strokeStyle = thermalState === "stable" ? "rgba(195, 207, 255, 0.9)" : glow;
+    labContext.strokeStyle = thermalState === "stable"
+      ? reactorMode ? "rgba(255, 220, 156, 0.9)" : "rgba(195, 207, 255, 0.9)"
+      : glow;
     labContext.lineWidth = 1.5;
     labContext.beginPath();
     labContext.arc(0, 0, 14, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, temperature / rhythm.anodeFailureTemperature));
@@ -1720,11 +1888,199 @@ function drawEmpOverloadChamber(driveFraction, timestamp) {
   labContext.fillText("MAGNETIC CONFINEMENT · EMP CORE", 506, 174);
 }
 
+function drawTungstenReactorChamber(driveFraction, timestamp) {
+  const level = levels["004"];
+  const thermalRatio = reactorTemperature / level.reactorFailureTemperature;
+  const pulseWarning = empPulseCountdown > 0 && empPulseCountdown <= level.empWarningDuration;
+  const pulseLocked = empLockRemaining > 0;
+  const critical = reactorTemperature >= level.reactorCriticalTemperature;
+  const surge = 0.42 + (Math.sin(timestamp / 310) + 1) * 0.12 + thermalRatio * 0.24;
+  const chamberGlow = labContext.createRadialGradient(506, 83, 12, 506, 83, 282);
+  chamberGlow.addColorStop(0, `rgba(255, 102, 34, ${0.16 + driveFraction * 0.12 + thermalRatio * 0.16})`);
+  chamberGlow.addColorStop(0.42, `rgba(25, 133, 205, ${0.1 + surge * 0.07})`);
+  chamberGlow.addColorStop(1, "rgba(12, 16, 24, 0)");
+  labContext.fillStyle = chamberGlow;
+  labContext.fillRect(238, 0, 526, 208);
+
+  labContext.save();
+  labContext.shadowColor = critical ? "#ff572f" : "#318bc3";
+  labContext.shadowBlur = 19 + surge * 8;
+  roundedRect(labContext, 264, 15, 484, 188, 23);
+  const outerShell = labContext.createLinearGradient(264, 15, 748, 203);
+  outerShell.addColorStop(0, "#818d98");
+  outerShell.addColorStop(0.12, "#2b3945");
+  outerShell.addColorStop(0.46, "#111a22");
+  outerShell.addColorStop(0.83, "#263743");
+  outerShell.addColorStop(1, "#79828b");
+  labContext.fillStyle = outerShell;
+  labContext.fill();
+  labContext.shadowBlur = 0;
+  labContext.strokeStyle = critical ? "rgba(255, 117, 66, 0.8)" : "rgba(104, 180, 220, 0.66)";
+  labContext.lineWidth = 1.4;
+  labContext.stroke();
+  labContext.restore();
+
+  roundedRect(labContext, 285, 28, 442, 153, 20);
+  const vacuumGlass = labContext.createLinearGradient(285, 28, 727, 181);
+  vacuumGlass.addColorStop(0, "rgba(132, 191, 205, 0.12)");
+  vacuumGlass.addColorStop(0.48, "rgba(6, 17, 26, 0.44)");
+  vacuumGlass.addColorStop(1, "rgba(202, 147, 102, 0.14)");
+  labContext.fillStyle = vacuumGlass;
+  labContext.fill();
+  labContext.strokeStyle = "rgba(180, 220, 231, 0.42)";
+  labContext.lineWidth = 1;
+  labContext.stroke();
+
+  labContext.strokeStyle = "rgba(135, 188, 207, 0.52)";
+  labContext.lineWidth = 2;
+  [300, 712].forEach((x) => {
+    labContext.beginPath();
+    labContext.moveTo(x, 40);
+    labContext.lineTo(x, 169);
+    labContext.stroke();
+  });
+  labContext.strokeStyle = "rgba(71, 157, 208, 0.5)";
+  labContext.lineWidth = 2;
+  [330, 682].forEach((x) => {
+    labContext.beginPath();
+    labContext.moveTo(x, 28);
+    labContext.lineTo(x, 181);
+    labContext.stroke();
+  });
+
+  const coreX = 506;
+  const coreY = 50;
+  const coreRadius = 28 + surge * 5;
+  const coreGlow = labContext.createRadialGradient(coreX, coreY, 3, coreX, coreY, 88);
+  coreGlow.addColorStop(0, `rgba(255, 215, 132, ${0.55 + surge * 0.28})`);
+  coreGlow.addColorStop(0.3, `rgba(255, 87, 35, ${0.32 + thermalRatio * 0.32})`);
+  coreGlow.addColorStop(1, "rgba(255, 47, 24, 0)");
+  labContext.save();
+  labContext.globalCompositeOperation = "lighter";
+  labContext.fillStyle = coreGlow;
+  labContext.fillRect(410, 0, 192, 135);
+
+  labContext.translate(coreX, coreY);
+  labContext.rotate(timestamp / 1800);
+  labContext.beginPath();
+  labContext.ellipse(0, 0, 65, 24, 0, 0, Math.PI * 2);
+  labContext.strokeStyle = `rgba(72, 184, 255, ${0.5 + surge * 0.32})`;
+  labContext.lineWidth = 2.5;
+  labContext.shadowColor = "#239bff";
+  labContext.shadowBlur = 12;
+  labContext.stroke();
+  labContext.rotate(-timestamp / 900);
+  labContext.beginPath();
+  labContext.ellipse(0, 0, 48, 32, 0, 0, Math.PI * 2);
+  labContext.strokeStyle = `rgba(255, 145, 55, ${0.62 + surge * 0.28})`;
+  labContext.lineWidth = 2;
+  labContext.shadowColor = "#ff652e";
+  labContext.shadowBlur = 13;
+  labContext.stroke();
+  labContext.shadowBlur = 0;
+
+  const reactorShell = labContext.createRadialGradient(-8, -10, 4, 0, 0, coreRadius + 2);
+  reactorShell.addColorStop(0, "#fff4be");
+  reactorShell.addColorStop(0.22, "#ffc45b");
+  reactorShell.addColorStop(0.54, critical ? "#ff6130" : "#ef5729");
+  reactorShell.addColorStop(1, "#6e1f26");
+  labContext.beginPath();
+  labContext.arc(0, 0, coreRadius, 0, Math.PI * 2);
+  labContext.fillStyle = reactorShell;
+  labContext.shadowColor = critical ? "#ff3b24" : "#ff782d";
+  labContext.shadowBlur = 18 + surge * 12;
+  labContext.fill();
+  labContext.shadowBlur = 0;
+  labContext.strokeStyle = "rgba(255, 225, 160, 0.88)";
+  labContext.lineWidth = 1.5;
+  labContext.stroke();
+  labContext.restore();
+
+  labContext.save();
+  labContext.globalCompositeOperation = "lighter";
+  labContext.strokeStyle = "rgba(39, 153, 241, 0.58)";
+  labContext.lineWidth = 2;
+  labContext.shadowColor = "#168dff";
+  labContext.shadowBlur = 11;
+  labContext.beginPath();
+  labContext.moveTo(456, 75);
+  labContext.bezierCurveTo(432, 95, 466, 104, 491, 111);
+  labContext.moveTo(556, 75);
+  labContext.bezierCurveTo(582, 92, 545, 103, 521, 111);
+  labContext.stroke();
+  labContext.restore();
+
+  if (pulseWarning || pulseLocked || critical) {
+    const pulseColor = critical ? "255, 86, 47" : pulseLocked ? "82, 183, 255" : "255, 159, 70";
+    const pulseOpacity = 0.34 + (Math.sin(timestamp / 95) + 1) * 0.2;
+    labContext.save();
+    labContext.globalCompositeOperation = "lighter";
+    labContext.strokeStyle = `rgba(${pulseColor}, ${pulseOpacity})`;
+    labContext.lineWidth = critical ? 2.5 : 1.5;
+    labContext.shadowColor = `rgba(${pulseColor}, 0.8)`;
+    labContext.shadowBlur = 14;
+    labContext.beginPath();
+    labContext.ellipse(coreX, coreY, 75 + Math.sin(timestamp / 120) * 5, 39, timestamp / 1300, 0, Math.PI * 2);
+    labContext.stroke();
+    labContext.restore();
+  }
+
+  const floor = labContext.createLinearGradient(0, 181, 0, 207);
+  floor.addColorStop(0, "#89939a");
+  floor.addColorStop(0.19, "#38434a");
+  floor.addColorStop(1, "#151d23");
+  roundedRect(labContext, 281, 180, 450, 24, 5);
+  labContext.fillStyle = floor;
+  labContext.fill();
+  labContext.strokeStyle = "rgba(171, 205, 213, 0.58)";
+  labContext.lineWidth = 1;
+  labContext.stroke();
+  labContext.fillStyle = critical ? "#ff7042" : "#ffae52";
+  labContext.fillRect(404, 187, 204, 2);
+  labContext.fillStyle = "rgba(70, 169, 227, 0.78)";
+  for (let index = 0; index < 12; index += 1) {
+    labContext.fillRect(302 + index * 34, 197, 18, 2);
+  }
+  labContext.font = "6px monospace";
+  labContext.textAlign = "center";
+  labContext.fillStyle = critical ? "#ffab77" : "rgba(255, 221, 160, 0.86)";
+  labContext.fillText(`W-TUNGSTEN CONFINEMENT · ${Math.round(reactorTemperature)} K`, 506, 175);
+}
+
+function drawTungstenReactorLanes(timestamp) {
+  const rhythm = levels["004"];
+  const scheduledLane = getScheduledLaneIndex(rhythm);
+  rhythm.laneYs.forEach((laneY, index) => {
+    const isActive = index === activeLaneIndex;
+    const isScheduled = index === scheduledLane;
+    const shimmer = 0.2 + (Math.sin(timestamp / 300 + index) + 1) * 0.08;
+    labContext.save();
+    labContext.setLineDash([4, 7]);
+    labContext.strokeStyle = isScheduled
+      ? `rgba(255, 190, 89, ${0.48 + shimmer})`
+      : `rgba(184, 117, 63, ${shimmer + (isActive ? 0.2 : 0)})`;
+    labContext.lineWidth = isActive ? 1.4 : 1;
+    labContext.shadowColor = isScheduled ? "#ffbd5b" : "#b15f35";
+    labContext.shadowBlur = isScheduled ? 9 : 4;
+    labContext.beginPath();
+    labContext.moveTo(326, laneY);
+    labContext.lineTo(680, laneY);
+    labContext.stroke();
+    labContext.setLineDash([]);
+    labContext.fillStyle = isActive ? "#fff0c2" : isScheduled ? "#ffd184" : "#bc885b";
+    labContext.font = "6px monospace";
+    labContext.textAlign = "left";
+    labContext.fillText(`${isActive ? "ACTIVE" : "CHANNEL"} · ${String.fromCharCode(65 + index)}`, 690, laneY + 3);
+    labContext.restore();
+  });
+}
+
 function drawLaboratory(timestamp = 0) {
   const bounds = elements.labCanvas.getBoundingClientRect();
   if (!bounds.width || !bounds.height) return;
   const dualLaneMode = Boolean(levels[sessionLevelId].laneYs);
   const empOverloadMode = sessionLevelId === "003";
+  const reactorMode = sessionLevelId === "004";
   const driveFraction = Number(elements.drive.value) / 100;
   const beamTarget = getBeamStopPoint(getBeamTarget(timestamp));
   const beamTargetX = beamTarget.x;
@@ -1744,16 +2100,17 @@ function drawLaboratory(timestamp = 0) {
   labContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
   labContext.scale(bounds.width / 900, bounds.height / 230);
   const background = labContext.createLinearGradient(0, 0, 900, 230);
-  background.addColorStop(0, empOverloadMode ? "#211019" : dualLaneMode ? "#20213a" : "#182128");
-  background.addColorStop(0.46, empOverloadMode ? "#1a1829" : dualLaneMode ? "#1b2038" : "#172327");
-  background.addColorStop(1, empOverloadMode ? "#09111f" : dualLaneMode ? "#111727" : "#101820");
+  background.addColorStop(0, empOverloadMode ? "#211019" : reactorMode ? "#27170f" : dualLaneMode ? "#20213a" : "#182128");
+  background.addColorStop(0.46, empOverloadMode ? "#1a1829" : reactorMode ? "#1d1b20" : dualLaneMode ? "#1b2038" : "#172327");
+  background.addColorStop(1, empOverloadMode ? "#09111f" : reactorMode ? "#10171e" : dualLaneMode ? "#111727" : "#101820");
   labContext.fillStyle = background;
   labContext.fillRect(0, 0, 900, 230);
 
   const wallGlow = labContext.createRadialGradient(525, 113, 20, 525, 113, 390);
   wallGlow.addColorStop(0, empOverloadMode ? "rgba(191, 62, 45, 0.2)"
+    : reactorMode ? "rgba(255, 111, 48, 0.23)"
     : dualLaneMode ? "rgba(103, 115, 222, 0.2)" : "rgba(60, 147, 132, 0.16)");
-  wallGlow.addColorStop(1, empOverloadMode ? "rgba(13, 15, 31, 0)"
+  wallGlow.addColorStop(1, empOverloadMode || reactorMode ? "rgba(13, 15, 31, 0)"
     : dualLaneMode ? "rgba(13, 15, 31, 0)" : "rgba(11, 18, 24, 0)");
   labContext.fillStyle = wallGlow;
   labContext.fillRect(0, 0, 900, 230);
@@ -1762,6 +2119,7 @@ function drawLaboratory(timestamp = 0) {
   labContext.fillRect(18, 0, 3, 230);
   labContext.fillRect(882, 0, 3, 230);
   labContext.strokeStyle = empOverloadMode ? "rgba(93, 144, 218, 0.17)"
+    : reactorMode ? "rgba(210, 147, 100, 0.15)"
     : dualLaneMode ? "rgba(165, 172, 232, 0.1)" : "rgba(154, 181, 180, 0.09)";
   labContext.lineWidth = 1;
   [36, 115, 194, 742, 821, 864].forEach((x) => {
@@ -1771,6 +2129,7 @@ function drawLaboratory(timestamp = 0) {
     labContext.stroke();
   });
   labContext.fillStyle = empOverloadMode ? "rgba(160, 184, 220, 0.54)"
+    : reactorMode ? "rgba(218, 178, 135, 0.56)"
     : dualLaneMode ? "rgba(191, 194, 230, 0.4)" : "rgba(178, 198, 192, 0.34)";
   [[28, 19], [28, 211], [872, 19], [872, 211], [755, 18], [755, 212]].forEach(([x, y]) => {
     labContext.beginPath();
@@ -1781,6 +2140,8 @@ function drawLaboratory(timestamp = 0) {
     const x = 40 + index * 39;
     labContext.fillStyle = empOverloadMode
       ? `rgba(122, 159, 222, ${0.07 + index % 3 * 0.018})`
+      : reactorMode
+      ? `rgba(201, 126, 71, ${0.07 + index % 3 * 0.018})`
       : dualLaneMode
       ? `rgba(133, 146, 206, ${0.06 + index % 3 * 0.018})`
       : `rgba(122, 160, 159, ${0.05 + index % 3 * 0.015})`;
@@ -1797,6 +2158,9 @@ function drawLaboratory(timestamp = 0) {
   if (empOverloadMode) {
     drawEmpOverloadChamber(driveFraction, timestamp);
     if (dualLaneMode) drawEmpScanLanes(timestamp);
+  } else if (reactorMode) {
+    drawTungstenReactorChamber(driveFraction, timestamp);
+    drawTungstenReactorLanes(timestamp);
   } else if (dualLaneMode) {
     drawDualLaneChambers(driveFraction, timestamp);
     levels[sessionLevelId].laneYs.forEach((laneY, index) => {
@@ -1864,10 +2228,13 @@ function drawLaboratory(timestamp = 0) {
 
   const beamGradient = labContext.createLinearGradient(506, 107, beamTargetX, beamTargetY);
   beamGradient.addColorStop(0, empOverloadMode ? "rgba(99, 173, 255, 0.18)"
+    : reactorMode ? "rgba(255, 152, 60, 0.19)"
     : dualLaneMode ? "rgba(152, 172, 255, 0.12)" : "rgba(109, 255, 228, 0.12)");
   beamGradient.addColorStop(0.65, empOverloadMode ? "rgba(75, 153, 255, 0.7)"
+    : reactorMode ? "rgba(255, 166, 64, 0.76)"
     : dualLaneMode ? "rgba(129, 151, 255, 0.58)" : "rgba(80, 240, 218, 0.56)");
   beamGradient.addColorStop(1, empOverloadMode ? "rgba(223, 243, 255, 0.99)"
+    : reactorMode ? "rgba(255, 244, 193, 0.99)"
     : dualLaneMode ? "rgba(223, 231, 255, 0.98)" : "rgba(184, 255, 233, 0.96)");
   labContext.save();
   labContext.globalCompositeOperation = "lighter";
@@ -1877,12 +2244,13 @@ function drawLaboratory(timestamp = 0) {
   labContext.strokeStyle = beamGradient;
   labContext.lineWidth = 2;
   labContext.shadowColor = empOverloadMode ? "rgba(65, 154, 255, 0.98)"
+    : reactorMode ? "rgba(255, 117, 42, 0.98)"
     : dualLaneMode ? "rgba(145, 164, 255, 0.96)" : "rgba(93, 255, 224, 0.9)";
   labContext.shadowBlur = scanEnabled ? 14 : 8;
   labContext.stroke();
   labContext.beginPath();
   labContext.arc(beamTargetX, beamTargetY, scanEnabled ? 4 : 3, 0, Math.PI * 2);
-  labContext.fillStyle = empOverloadMode ? "#dff4ff" : dualLaneMode ? "#e1e8ff" : "#ccfff0";
+  labContext.fillStyle = empOverloadMode ? "#dff4ff" : reactorMode ? "#fff4ca" : dualLaneMode ? "#e1e8ff" : "#ccfff0";
   labContext.shadowBlur = 13;
   labContext.fill();
   labContext.restore();
@@ -1892,9 +2260,10 @@ function drawLaboratory(timestamp = 0) {
   labContext.rotate(sensorAngle);
   labContext.save();
   labContext.shadowColor = empOverloadMode ? "rgba(255, 92, 48, 0.9)"
+    : reactorMode ? "rgba(255, 111, 39, 0.94)"
     : dualLaneMode ? "rgba(183, 143, 255, 0.88)" : "rgba(255, 160, 80, 0.8)";
   labContext.shadowBlur = 10 + driveFraction * 18;
-  labContext.strokeStyle = empOverloadMode ? "#ff9c5b" : dualLaneMode ? "#d9c2ff" : "#ffc078";
+  labContext.strokeStyle = empOverloadMode ? "#ff9c5b" : reactorMode ? "#ffd078" : dualLaneMode ? "#d9c2ff" : "#ffc078";
   labContext.lineWidth = 2;
   labContext.lineCap = "round";
   labContext.beginPath();
@@ -1909,9 +2278,11 @@ function drawLaboratory(timestamp = 0) {
   labContext.restore();
 
   labContext.strokeStyle = empOverloadMode ? "rgba(87, 169, 255, 0.92)"
+    : reactorMode ? "rgba(88, 183, 243, 0.94)"
     : dualLaneMode ? "rgba(160, 176, 255, 0.88)" : "rgba(107, 227, 212, 0.8)";
   labContext.lineWidth = 2;
   labContext.shadowColor = empOverloadMode ? "rgba(54, 142, 255, 0.92)"
+    : reactorMode ? "rgba(38, 144, 235, 0.9)"
     : dualLaneMode ? "rgba(128, 151, 255, 0.82)" : "rgba(80, 240, 215, 0.72)";
   labContext.shadowBlur = 11;
   [[-83, -17, -57, 0], [-83, 17, -57, 0], [57, 0, 83, -17], [57, 0, 83, 17]].forEach(([x1, y1, x2, y2]) => {
@@ -1921,7 +2292,7 @@ function drawLaboratory(timestamp = 0) {
     labContext.stroke();
   });
   labContext.shadowBlur = 0;
-  labContext.fillStyle = empOverloadMode ? "#a9d8ff" : dualLaneMode ? "#d4dcff" : "#a8fff1";
+  labContext.fillStyle = empOverloadMode ? "#a9d8ff" : reactorMode ? "#99dfff" : dualLaneMode ? "#d4dcff" : "#a8fff1";
   [[-83, -17], [-83, 17], [83, -17], [83, 17]].forEach(([x, y]) => {
     labContext.beginPath();
     labContext.arc(x, y, 2.2, 0, Math.PI * 2);
@@ -1979,6 +2350,8 @@ function drawLaboratory(timestamp = 0) {
     const pulse = 0.42 + (Math.sin(timestamp / 640 + particle.phase) + 1) * 0.23;
     const insideChamber = empOverloadMode
       ? particle.x > 305 && particle.x < 705 && y > 34 && y < 174
+      : reactorMode
+      ? particle.x > 285 && particle.x < 728 && y > 24 && y < 184
       : dualLaneMode
       ? particle.x > 355 && particle.x < 660 && (y > 40 && y < 96 || y > 120 && y < 176)
       : particle.x > 385 && particle.x < 650 && y > 55 && y < 159;
@@ -1986,12 +2359,14 @@ function drawLaboratory(timestamp = 0) {
     labContext.arc(particle.x, y, particle.radius, 0, Math.PI * 2);
     labContext.fillStyle = insideChamber
       ? empOverloadMode ? `rgba(105, 188, 255, ${pulse})`
+        : reactorMode ? `rgba(255, 192, 112, ${pulse})`
         : dualLaneMode ? `rgba(191, 203, 255, ${pulse})` : `rgba(160, 245, 222, ${pulse})`
       : empOverloadMode ? `rgba(93, 138, 226, ${pulse * 0.68})`
+        : reactorMode ? `rgba(102, 169, 227, ${pulse * 0.7})`
         : dualLaneMode ? `rgba(142, 154, 235, ${pulse * 0.62})` : `rgba(122, 203, 187, ${pulse * 0.58})`;
     labContext.shadowColor = insideChamber
-      ? empOverloadMode ? "#4eabff" : dualLaneMode ? "#a9baff" : "#78f1d5"
-      : empOverloadMode ? "#376fd0" : dualLaneMode ? "#7587de" : "#49a891";
+      ? empOverloadMode ? "#4eabff" : reactorMode ? "#ff9c4c" : dualLaneMode ? "#a9baff" : "#78f1d5"
+      : empOverloadMode ? "#376fd0" : reactorMode ? "#4c94d2" : dualLaneMode ? "#7587de" : "#49a891";
     labContext.shadowBlur = insideChamber ? 8 : 4;
     labContext.fill();
   });
@@ -1999,11 +2374,15 @@ function drawLaboratory(timestamp = 0) {
   labContext.fillStyle = "rgba(148, 180, 174, 0.55)";
   labContext.font = "8px monospace";
   labContext.fillStyle = empOverloadMode ? "rgba(193, 213, 255, 0.84)"
+    : reactorMode ? "rgba(255, 214, 163, 0.88)"
     : dualLaneMode ? "rgba(186, 197, 255, 0.74)" : "rgba(148, 180, 174, 0.55)";
-  labContext.fillText(empOverloadMode ? "EMP ARRAY  /  03" : dualLaneMode ? "DUAL ARRAY  /  02" : "VACUUM CELL  /  01", 707, 52);
+  labContext.fillText(reactorMode ? "TUNGSTEN CORE / 04"
+    : empOverloadMode ? "EMP ARRAY  /  03" : dualLaneMode ? "DUAL ARRAY  /  02" : "VACUUM CELL  /  01", 707, 52);
   labContext.fillStyle = empOverloadMode ? "rgba(255, 157, 101, 0.86)"
+    : reactorMode ? "rgba(125, 199, 241, 0.9)"
     : dualLaneMode ? "rgba(145, 160, 238, 0.82)" : "rgba(111, 164, 154, 0.7)";
-  labContext.fillText(empOverloadMode ? "CORE  ·  8.4 TESLA" : dualLaneMode ? "Pt  ·  2 CHANNELS" : "W  ·  0.02 mm", 707, 67);
+  labContext.fillText(reactorMode ? "3 CHANNELS · CORE REDLINE"
+    : empOverloadMode ? "CORE  ·  8.4 TESLA" : dualLaneMode ? "Pt  ·  2 CHANNELS" : "W  ·  0.02 mm", 707, 67);
   drawRhythmEffects(timestamp);
 }
 
@@ -2147,7 +2526,10 @@ elements.replayLevel.addEventListener("click", () => startLevel(sessionLevelId))
 elements.defeatRetry.addEventListener("click", () => startLevel(sessionLevelId));
 elements.defeatMenu.addEventListener("click", returnToMainMenu);
 elements.victoryReplay.addEventListener("click", () => startLevel(victoryReplayLevelId));
-elements.victoryContinue.addEventListener("click", () => startLevel(victoryContinueLevelId));
+elements.victoryContinue.addEventListener("click", () => {
+  if (victoryContinueLevelId) startLevel(victoryContinueLevelId);
+  else returnToMainMenu();
+});
 elements.victoryScreen.addEventListener("keydown", (event) => {
   if (event.key !== "Tab") return;
   if (event.shiftKey && document.activeElement === elements.victoryReplay) {
