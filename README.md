@@ -9,12 +9,12 @@ No build step or package installation is required.
 1. Clone or download this repository.
 2. Open `index.html` in a modern browser.
 
-The level selection, instructions, ambient sound toggle, mission HUD, chart, detector controls, mouse/keyboard sensor aiming, scanning beam, pause/resume action, and reset control run entirely in the browser. In First Light, sweep the beam across three heat sources to earn score; monitor your timer and sensor energy in the HUD. Focus the chamber and use WASD or arrow keys to aim; press Space to pause or resume the scan. Ambient sound begins only when enabled. Google Fonts are loaded remotely; the system font fallbacks work offline.
+The level selection, instructions, ambient sound toggle, mission HUD, chart, detector controls, mouse/keyboard sensor aiming, scanning beam, pause/resume action, and reset control run entirely in the browser. In First Light, hidden heat sources only reveal after the sensor is aimed and the scan beam holds a lock; each detection awards 250 points with a glowing reveal effect. Monitor your timer and sensor energy in the HUD. Focus the chamber and use WASD or arrow keys to aim; press Space to pause or resume the scan. Ambient sound begins only when enabled. Google Fonts are loaded remotely; the system font fallbacks work offline.
 
 ## Project files
 
 - `index.html` — animated main menu, level/instructions views, and instrument dashboard
 - `styles.css` — responsive menu, glowing controls, dark dashboard, and glass/metal environment
-- `app.js` — level presets, ambient audio toggle, simulation readouts, and Canvas scenes
+- `app.js` — level presets, heat-source lock/rewards, ambient audio, HUD, and Canvas scenes
 
 > **Note:** This is an educational simulation, not a calibrated scientific instrument.

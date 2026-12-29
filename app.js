@@ -48,6 +48,7 @@ const elements = {
   hudScanDetail: document.querySelector("#hud-scan-detail"),
   missionComplete: document.querySelector("#mission-complete"),
   replayLevel: document.querySelector("#replay-level"),
+  gameAnnouncement: document.querySelector("#game-announcement"),
   chart: document.querySelector("#response-chart"),
   labCanvas: document.querySelector("#lab-canvas"),
   drive: document.querySelector("#drive"),
@@ -75,14 +76,14 @@ const labParticles = Array.from({ length: 34 }, () => ({
   phase: Math.random() * Math.PI * 2
 }));
 const heatSources = [
-  { x: 425, y: 70, detected: false },
-  { x: 625, y: 107, detected: false },
-  { x: 425, y: 145, detected: false }
+  { x: 425, y: 70, detected: false, lockProgress: 0, detectedAt: 0 },
+  { x: 625, y: 107, detected: false, lockProgress: 0, detectedAt: 0 },
+  { x: 425, y: 145, detected: false, lockProgress: 0, detectedAt: 0 }
 ];
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let running = false;
 let displayedSignal = 2.84;
-const sensorAim = { x: 630, y: 107 };
+const sensorAim = { x: 760, y: 52 };
 let sensorAngle = 0;
 let scanEnabled = true;
 let sessionLevelId = "001";
@@ -129,8 +130,8 @@ function getBeamTarget(timestamp) {
   const sweepTime = timestamp / 1000;
   const animateSweep = scanEnabled && !reducedMotion.matches;
   return {
-    x: Math.max(325, Math.min(870, sensorAim.x + (animateSweep ? Math.sin(sweepTime * 1.55) * 86 : 0))),
-    y: Math.max(28, Math.min(190, sensorAim.y + (animateSweep ? Math.sin(sweepTime * 1.08) * 23 : 0)))
+    x: Math.max(325, Math.min(870, sensorAim.x + (animateSweep ? Math.sin(sweepTime * 1.35) * 70 : 0))),
+    y: Math.max(28, Math.min(190, sensorAim.y))
   };
 }
 
@@ -151,6 +152,7 @@ function distanceToSegment(point, end) {
 function completeLevel() {
   if (levelCompleted) return;
   levelCompleted = true;
+  elements.gameAnnouncement.textContent = `Level complete. Final score ${score}. All heat sources detected.`;
   elements.missionComplete.hidden = false;
   setRunning(false);
   elements.runToggle.disabled = true;
@@ -168,15 +170,29 @@ function updateGameState() {
   if (scanEnabled) sensorEnergy = Math.max(0, sensorEnergy - elapsed * 0.42);
   else sensorEnergy = Math.min(100, sensorEnergy + elapsed * 1.4);
 
-  if (scanEnabled && sensorEnergy > 0) {
+  if (sensorEnergy > 0) {
     const beamTarget = getBeamTarget(now);
     let foundSource = false;
     heatSources.forEach((source) => {
-      if (source.detected || distanceToSegment(source, beamTarget) > 11) return;
+      if (source.detected) return;
+
+      const aimDistance = Math.hypot(sensorAim.x - source.x, sensorAim.y - source.y);
+      const beamAligned = distanceToSegment(source, beamTarget) <= 14;
+      if (scanEnabled && aimDistance <= 115 && beamAligned) {
+        source.lockProgress = Math.min(1, source.lockProgress + elapsed * 3.5);
+      } else if (!scanEnabled || aimDistance > 115) {
+        source.lockProgress = Math.max(0, source.lockProgress - elapsed * 1.25);
+      }
+
+      if (source.lockProgress < 1) return;
       source.detected = true;
+      source.detectedAt = now;
       score += 250;
       foundSource = true;
+      const detectedCount = heatSources.filter((entry) => entry.detected).length;
+      elements.gameAnnouncement.textContent = `Heat source detected. 250 points awarded. ${detectedCount} of ${heatSources.length} sources found.`;
     });
+    if (foundSource) drawLaboratory(now);
     if (foundSource && heatSources.every((source) => source.detected)) completeLevel();
   }
 
@@ -200,12 +216,15 @@ function startLevel(levelId) {
   score = 0;
   sensorEnergy = 100;
   levelCompleted = false;
-  sensorAim.x = 630;
-  sensorAim.y = 107;
+  sensorAim.x = 760;
+  sensorAim.y = 52;
   sensorAngle = 0;
   heatSources.forEach((source) => {
     source.detected = false;
+    source.lockProgress = 0;
+    source.detectedAt = 0;
   });
+  elements.gameAnnouncement.textContent = "";
   elements.missionComplete.hidden = true;
   elements.drive.value = String(level.drive);
   elements.irradiance.value = String(level.irradiance);
@@ -366,22 +385,56 @@ function roundedRect(context, x, y, width, height, radius) {
 
 function drawHeatSources(timestamp) {
   heatSources.forEach((source, index) => {
-    const pulse = 0.6 + (Math.sin(timestamp / 480 + index) + 1) * 0.18;
-    const glow = labContext.createRadialGradient(source.x, source.y, 1, source.x, source.y, source.detected ? 16 : 10);
-    glow.addColorStop(0, source.detected ? "rgba(120, 255, 214, 0.85)" : `rgba(255, 180, 100, ${pulse})`);
+    if (!source.detected && source.lockProgress === 0) return;
+
+    const age = source.detected ? Math.max(0, timestamp - source.detectedAt) : 0;
+    const pulse = 0.65 + (Math.sin(timestamp / 270 + index) + 1) * 0.15;
+    const glowRadius = source.detected ? 19 : 8 + source.lockProgress * 12;
+    const glow = labContext.createRadialGradient(source.x, source.y, 1, source.x, source.y, glowRadius);
+    glow.addColorStop(0, source.detected
+      ? "rgba(146, 255, 224, 0.96)"
+      : `rgba(255, 184, 108, ${0.08 + source.lockProgress * 0.72})`);
     glow.addColorStop(1, "rgba(255, 156, 91, 0)");
     labContext.save();
     labContext.globalCompositeOperation = "lighter";
     labContext.fillStyle = glow;
     labContext.beginPath();
-    labContext.arc(source.x, source.y, source.detected ? 16 : 10, 0, Math.PI * 2);
+    labContext.arc(source.x, source.y, glowRadius, 0, Math.PI * 2);
     labContext.fill();
     labContext.beginPath();
-    labContext.arc(source.x, source.y, source.detected ? 4 : 2.5, 0, Math.PI * 2);
+    labContext.arc(source.x, source.y, source.detected ? 4.5 : 2 + source.lockProgress * 2, 0, Math.PI * 2);
     labContext.fillStyle = source.detected ? "#a2ffe0" : "#ffd195";
     labContext.shadowColor = source.detected ? "#73f9c9" : "#ffb56e";
-    labContext.shadowBlur = source.detected ? 12 : 6;
+    labContext.shadowBlur = source.detected ? 15 : 4 + source.lockProgress * 8;
     labContext.fill();
+
+    if (source.detected) {
+      for (let ring = 0; ring < 3; ring += 1) {
+        const wave = (age / 800 + ring / 3) % 1;
+        labContext.beginPath();
+        labContext.arc(source.x, source.y, 6 + wave * 38, 0, Math.PI * 2);
+        labContext.strokeStyle = `rgba(123, 255, 218, ${(1 - wave) * 0.8})`;
+        labContext.lineWidth = 1.5;
+        labContext.shadowColor = "#80ffdb";
+        labContext.shadowBlur = 8;
+        labContext.stroke();
+      }
+      if (age < 1250) {
+        labContext.globalCompositeOperation = "source-over";
+        labContext.globalAlpha = 1 - age / 1250;
+        labContext.fillStyle = "#ccffed";
+        labContext.font = "bold 17px monospace";
+        labContext.shadowColor = "#68ffcf";
+        labContext.shadowBlur = 9;
+        labContext.fillText("+250", source.x + 10, source.y - 12 - age / 1250 * 16);
+      }
+    } else {
+      labContext.beginPath();
+      labContext.arc(source.x, source.y, 5 + source.lockProgress * 11, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * source.lockProgress);
+      labContext.strokeStyle = `rgba(255, 210, 145, ${pulse})`;
+      labContext.lineWidth = 1.4;
+      labContext.stroke();
+    }
     labContext.restore();
   });
 }
