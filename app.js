@@ -19,6 +19,11 @@ const elements = {
   menuHome: document.querySelector("#menu-home"),
   menuLevels: document.querySelector("#menu-levels"),
   menuInstructions: document.querySelector("#menu-instructions"),
+  sensorControls: document.querySelector("#sensor-controls"),
+  aimReticle: document.querySelector("#aim-reticle"),
+  aimReadout: document.querySelector("#aim-readout"),
+  scanToggle: document.querySelector("#scan-toggle"),
+  scanState: document.querySelector("#scan-state"),
   playGame: document.querySelector("#play-game"),
   levelSelect: document.querySelector("#level-select-control"),
   instructions: document.querySelector("#instructions-control"),
@@ -57,6 +62,9 @@ const labParticles = Array.from({ length: 34 }, () => ({
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let running = false;
 let displayedSignal = 2.84;
+const sensorAim = { x: 630, y: 107 };
+let sensorAngle = 0;
+let scanEnabled = true;
 let ambientEnabled = false;
 let audioContext = null;
 let ambientGain = null;
@@ -101,6 +109,59 @@ function returnToMainMenu() {
 function updateSoundControl() {
   elements.soundToggle.setAttribute("aria-pressed", String(ambientEnabled));
   elements.soundState.textContent = ambientEnabled ? "ON" : "OFF";
+}
+
+function updateAimReadout() {
+  const azimuth = Math.round((sensorAim.x - 450) / 900 * 120);
+  const elevation = Math.round((115 - sensorAim.y) / 230 * 60);
+  const azimuthSign = azimuth >= 0 ? "+" : "";
+  const elevationSign = elevation >= 0 ? "+" : "";
+  elements.aimReadout.textContent = `AZ ${azimuthSign}${azimuth}° · EL ${elevationSign}${elevation}°`;
+  elements.aimReticle.style.left = `${sensorAim.x / 9}%`;
+  elements.aimReticle.style.top = `${sensorAim.y / 2.3}%`;
+}
+
+function aimSensorAtPointer(event) {
+  if (event.target.closest("button")) return;
+  const bounds = elements.sensorControls.getBoundingClientRect();
+  if (!bounds.width || !bounds.height) return;
+  sensorAim.x = Math.max(0, Math.min(900, (event.clientX - bounds.left) / bounds.width * 900));
+  sensorAim.y = Math.max(0, Math.min(230, (event.clientY - bounds.top) / bounds.height * 230));
+  updateAimReadout();
+  drawLaboratory(performance.now());
+}
+
+function handleSensorKeydown(event) {
+  if (event.target !== elements.sensorControls) return;
+
+  const key = event.key.toLowerCase();
+  if (event.code === "Space") {
+    event.preventDefault();
+    setScanEnabled(!scanEnabled);
+    return;
+  }
+
+  const movement = {
+    arrowup: [0, -20], w: [0, -20],
+    arrowdown: [0, 20], s: [0, 20],
+    arrowleft: [-20, 0], a: [-20, 0],
+    arrowright: [20, 0], d: [20, 0]
+  }[key];
+  if (!movement) return;
+
+  event.preventDefault();
+  sensorAim.x = Math.max(0, Math.min(900, sensorAim.x + movement[0]));
+  sensorAim.y = Math.max(0, Math.min(230, sensorAim.y + movement[1]));
+  updateAimReadout();
+  drawLaboratory(performance.now());
+}
+
+function setScanEnabled(enabled) {
+  scanEnabled = enabled;
+  elements.scanToggle.setAttribute("aria-pressed", String(scanEnabled));
+  elements.scanToggle.setAttribute("aria-label", scanEnabled ? "Pause scanning beam" : "Resume scanning beam");
+  elements.scanState.textContent = scanEnabled ? "ON" : "OFF";
+  drawLaboratory(performance.now());
 }
 
 async function toggleAmbientSound() {
@@ -170,6 +231,12 @@ function drawLaboratory(timestamp = 0) {
   const bounds = elements.labCanvas.getBoundingClientRect();
   if (!bounds.width || !bounds.height) return;
   const driveFraction = Number(elements.drive.value) / 100;
+  const sweepTime = timestamp / 1000;
+  const beamTargetX = Math.max(325, Math.min(870, sensorAim.x + (scanEnabled ? Math.sin(sweepTime * 1.55) * 86 : 0)));
+  const beamTargetY = Math.max(28, Math.min(190, sensorAim.y + (scanEnabled ? Math.sin(sweepTime * 1.08) * 23 : 0)));
+  const targetAngle = Math.atan2(beamTargetY - 107, beamTargetX - 506);
+  const angleDifference = Math.atan2(Math.sin(targetAngle - sensorAngle), Math.cos(targetAngle - sensorAngle));
+  sensorAngle += angleDifference * (reducedMotion.matches ? 1 : 0.14);
 
   const pixelRatio = window.devicePixelRatio || 1;
   const width = Math.round(bounds.width * pixelRatio);
@@ -255,6 +322,30 @@ function drawLaboratory(timestamp = 0) {
   labContext.fillStyle = radiantGlow;
   labContext.fillRect(408, 26, 196, 166);
 
+  const beamGradient = labContext.createLinearGradient(506, 107, beamTargetX, beamTargetY);
+  beamGradient.addColorStop(0, "rgba(109, 255, 228, 0.12)");
+  beamGradient.addColorStop(0.65, "rgba(80, 240, 218, 0.56)");
+  beamGradient.addColorStop(1, "rgba(184, 255, 233, 0.96)");
+  labContext.save();
+  labContext.globalCompositeOperation = "lighter";
+  labContext.beginPath();
+  labContext.moveTo(506, 107);
+  labContext.lineTo(beamTargetX, beamTargetY);
+  labContext.strokeStyle = beamGradient;
+  labContext.lineWidth = 2;
+  labContext.shadowColor = "rgba(93, 255, 224, 0.9)";
+  labContext.shadowBlur = scanEnabled ? 14 : 8;
+  labContext.stroke();
+  labContext.beginPath();
+  labContext.arc(beamTargetX, beamTargetY, scanEnabled ? 4 : 3, 0, Math.PI * 2);
+  labContext.fillStyle = "#ccfff0";
+  labContext.shadowBlur = 13;
+  labContext.fill();
+  labContext.restore();
+
+  labContext.save();
+  labContext.translate(506, 107);
+  labContext.rotate(sensorAngle);
   labContext.save();
   labContext.shadowColor = "rgba(255, 160, 80, 0.8)";
   labContext.shadowBlur = 10 + driveFraction * 18;
@@ -264,8 +355,8 @@ function drawLaboratory(timestamp = 0) {
   labContext.beginPath();
   for (let index = 0; index <= 100; index += 1) {
     const progress = index / 100;
-    const x = 449 + progress * 114;
-    const y = 107 + Math.sin(progress * Math.PI * 16) * 7;
+    const x = -57 + progress * 114;
+    const y = Math.sin(progress * Math.PI * 16) * 7;
     if (index === 0) labContext.moveTo(x, y);
     else labContext.lineTo(x, y);
   }
@@ -276,7 +367,7 @@ function drawLaboratory(timestamp = 0) {
   labContext.lineWidth = 2;
   labContext.shadowColor = "rgba(80, 240, 215, 0.72)";
   labContext.shadowBlur = 11;
-  [[424, 82, 449, 107], [424, 132, 449, 107], [563, 107, 598, 84], [563, 107, 598, 130]].forEach(([x1, y1, x2, y2]) => {
+  [[-83, -17, -57, 0], [-83, 17, -57, 0], [57, 0, 83, -17], [57, 0, 83, 17]].forEach(([x1, y1, x2, y2]) => {
     labContext.beginPath();
     labContext.moveTo(x1, y1);
     labContext.lineTo(x2, y2);
@@ -284,11 +375,12 @@ function drawLaboratory(timestamp = 0) {
   });
   labContext.shadowBlur = 0;
   labContext.fillStyle = "#a8fff1";
-  [[424, 82], [424, 132], [598, 84], [598, 130]].forEach(([x, y]) => {
+  [[-83, -17], [-83, 17], [83, -17], [83, 17]].forEach(([x, y]) => {
     labContext.beginPath();
     labContext.arc(x, y, 2.2, 0, Math.PI * 2);
     labContext.fill();
   });
+  labContext.restore();
 
   const flangeGradient = labContext.createLinearGradient(0, 157, 0, 188);
   flangeGradient.addColorStop(0, "#809894");
@@ -487,6 +579,12 @@ elements.levelSelect.addEventListener("click", () => showMenuView("levels"));
 elements.instructions.addEventListener("click", () => showMenuView("instructions"));
 elements.soundToggle.addEventListener("click", toggleAmbientSound);
 elements.returnToMenu.addEventListener("click", returnToMainMenu);
+elements.sensorControls.addEventListener("pointermove", aimSensorAtPointer);
+elements.sensorControls.addEventListener("pointerdown", (event) => {
+  if (!event.target.closest("button")) elements.sensorControls.focus({ preventScroll: true });
+});
+elements.sensorControls.addEventListener("keydown", handleSensorKeydown);
+elements.scanToggle.addEventListener("click", () => setScanEnabled(!scanEnabled));
 document.querySelectorAll(".level-card").forEach((card) => {
   card.addEventListener("click", () => startLevel(card.dataset.level));
 });
@@ -513,10 +611,11 @@ window.addEventListener("resize", () => {
 
 showMenuView("home");
 updateSoundControl();
+updateAimReadout();
+setScanEnabled(scanEnabled);
 setRunning(false);
 updateReadouts();
 updateClock();
 drawChart();
-window.requestAnimationFrame(animateLaboratory);
 window.setInterval(takeSample, 500);
 window.setInterval(updateClock, 1000);

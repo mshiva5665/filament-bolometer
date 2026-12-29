@@ -93,7 +93,7 @@
           <div class="instruction-grid">
             <article><span>01</span><h3>Choose a run</h3><p>Select a level or start with First Light to load a detector preset.</p></article>
             <article><span>02</span><h3>Tune the detector</h3><p>Adjust drive current and incident power to change temperature and resistance.</p></article>
-            <article><span>03</span><h3>Read the trace</h3><p>Watch the live signal chart. Pause, resume, or reset the experiment at any time.</p></article>
+            <article><span>03</span><h3>Aim and scan</h3><p>Move the mouse or use WASD / arrow keys to aim. Press Space to toggle the scanning beam and follow its trace.</p></article>
           </div>
           <button class="menu-back-button" id="back-from-instructions" type="button">← <span>BACK TO MAIN MENU</span></button>
         </section>
@@ -172,7 +172,7 @@
             <button class="run-button" id="run-toggle" type="button" aria-label="Pause simulation"><span class="run-icon" aria-hidden="true">Ⅱ</span><span>PAUSE</span></button>
           </div>
 
-          <section class="lab-environment" aria-label="Animated vacuum laboratory environment">
+          <section class="lab-environment" id="sensor-controls" aria-label="Interactive bolometer sensor. Move the mouse or use WASD and arrow keys to aim. Press Space to toggle the scanning beam." aria-describedby="sensor-help" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight W A S D Space" tabindex="0">
             <canvas id="lab-canvas" role="img" aria-label="Glowing tungsten filament inside a glass vacuum chamber with floating particles"></canvas>
             <div class="lab-caption">
               <p class="eyebrow">ENVIRONMENT 01 <span>/</span> IN SITU</p>
@@ -180,6 +180,14 @@
               <span class="lab-caption-detail">TUNGSTEN FILAMENT ASSEMBLY</span>
             </div>
             <div class="pressure-tag"><span class="pressure-dot"></span> 1.2 × 10⁻³ Pa <span class="pressure-divider">/</span> HIGH VACUUM</div>
+            <div class="aim-reticle" id="aim-reticle" aria-hidden="true"><span></span></div>
+            <div class="sensor-help" id="sensor-help">
+              <span>MOUSE / WASD / ARROWS <i>·</i> AIM <i>·</i> SPACE SCAN</span>
+              <span id="aim-readout">AZ +24° <i>·</i> EL +02°</span>
+            </div>
+            <button class="scan-toggle" id="scan-toggle" type="button" aria-label="Pause scanning beam" aria-pressed="true">
+              <span class="scan-status-dot" aria-hidden="true"></span><span>SCAN SWEEP</span><span class="scan-toggle-state" id="scan-state">ON</span>
+            </button>
             <div class="scene-corner scene-corner-tl"></div>
             <div class="scene-corner scene-corner-br"></div>
           </section>

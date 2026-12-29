@@ -9,7 +9,7 @@ No build step or package installation is required.
 1. Clone or download this repository.
 2. Open `index.html` in a modern browser.
 
-The level selection, instructions, ambient sound toggle, chart, detector controls, pause/resume action, and reset control run entirely in the browser. Ambient sound begins only when enabled. Google Fonts are loaded remotely; the system font fallbacks work offline.
+The level selection, instructions, ambient sound toggle, chart, detector controls, mouse/keyboard sensor aiming, scanning beam, pause/resume action, and reset control run entirely in the browser. Focus the chamber and use WASD or arrow keys to aim; press Space to pause or resume the scan. Ambient sound begins only when enabled. Google Fonts are loaded remotely; the system font fallbacks work offline.
 
 ## Project files
 
