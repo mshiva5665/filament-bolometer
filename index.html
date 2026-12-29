@@ -77,8 +77,8 @@
             <button class="level-card" id="level-002-card" type="button" data-level="002" disabled>
               <span class="level-number">02</span><span class="level-copy"><strong>THERMAL DRIFT</strong><small id="level-002-description">Complete Filament Basics to unlock.</small></span><span class="level-meta" id="level-002-meta">LOCKED</span><span class="level-arrow">↗</span>
             </button>
-            <button class="level-card" type="button" data-level="003">
-              <span class="level-number">03</span><span class="level-copy"><strong>DEEP VACUUM</strong><small>Push the detector to its limits.</small></span><span class="level-meta">ADVANCED</span><span class="level-arrow">↗</span>
+            <button class="level-card" id="level-003-card" type="button" data-level="003" disabled>
+              <span class="level-number">03</span><span class="level-copy"><strong>DEEP VACUUM</strong><small id="level-003-description">Complete Thermal Drift to unlock.</small></span><span class="level-meta" id="level-003-meta">LOCKED</span><span class="level-arrow">↗</span>
             </button>
           </div>
           <button class="menu-back-button" id="back-from-levels" type="button">← <span>BACK TO MAIN MENU</span></button>
@@ -163,18 +163,12 @@
         <span id="mission-reward">ALL 3 HEAT SOURCES DETECTED</span>
         <button id="replay-level" type="button">REPLAY LEVEL <span aria-hidden="true">↻</span></button>
       </div>
-      <div class="mission-failed" id="mission-failed" role="alert" hidden>
-        <span class="failure-mark" aria-hidden="true">!</span>
-        <strong>RUN ABORTED</strong>
-        <span id="mission-failure-reason">An overheated glass anode was struck.</span>
-        <button id="retry-failed-level" type="button">RETRY LEVEL <span aria-hidden="true">↻</span></button>
-      </div>
       <section class="victory-screen" id="victory-screen" role="dialog" aria-modal="true" aria-labelledby="victory-title" hidden>
         <div class="victory-particles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="victory-panel">
-          <p class="victory-kicker"><span></span> CAMPAIGN MILESTONE · 01 / 03</p>
-          <h2 id="victory-title">Filament basics <span>complete.</span></h2>
-          <p class="victory-message">All three heat signatures identified. The next experiment is now available.</p>
+          <p class="victory-kicker"><span></span><span id="victory-kicker-text">CAMPAIGN MILESTONE · 01 / 03</span></p>
+          <h2 id="victory-title"><span id="victory-title-level">Filament basics</span> <span>complete.</span></h2>
+          <p class="victory-message" id="victory-message">All three heat signatures identified. The next experiment is now available.</p>
           <div class="victory-score">
             <span>FINAL THERMAL DATA</span>
             <strong id="victory-score">0000</strong>
@@ -182,18 +176,41 @@
           </div>
           <div class="victory-stats" aria-label="Mission results">
             <div><span>HEAT SIGNATURES</span><strong id="victory-sources">03 / 03</strong></div>
-            <div><span>SHUTTERS</span><strong id="victory-shutters">02 / 02</strong></div>
+            <div><span id="victory-secondary-label">SHUTTERS</span><strong id="victory-shutters">02 / 02</strong></div>
             <div><span>RUN TIME</span><strong id="victory-time">00:00</strong></div>
           </div>
           <div class="victory-breakdown" aria-label="Score breakdown">
             <div><span>DETECTION REWARDS</span><strong id="victory-detection-score">0000</strong></div>
             <div><span>PRECISION BONUS</span><strong id="victory-accuracy-score">0000</strong></div>
-            <div><span>SHUTTER CLEARANCE</span><strong id="victory-clearance-score">0000</strong></div>
+            <div><span id="victory-clearance-label">SHUTTER CLEARANCE</span><strong id="victory-clearance-score">0000</strong></div>
           </div>
           <p class="victory-unlock" id="victory-unlock-status">LEVEL 02 UNLOCKED · PROGRESS SAVED</p>
           <div class="victory-actions">
-            <button class="victory-replay" id="victory-replay" type="button">REPLAY LEVEL 1 <span aria-hidden="true">↻</span></button>
-            <button class="victory-continue" id="victory-continue" type="button">CONTINUE TO LEVEL 2 <span aria-hidden="true">→</span></button>
+            <button class="victory-replay" id="victory-replay" type="button"><span id="victory-replay-label">REPLAY LEVEL 1</span><span aria-hidden="true">↻</span></button>
+            <button class="victory-continue" id="victory-continue" type="button"><span id="victory-continue-label">CONTINUE TO LEVEL 2</span><span aria-hidden="true">→</span></button>
+          </div>
+        </div>
+      </section>
+      <section class="defeat-screen" id="defeat-screen" role="dialog" aria-modal="true" aria-labelledby="defeat-title" hidden>
+        <div class="victory-particles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="victory-panel defeat-panel">
+          <p class="victory-kicker defeat-kicker"><span></span> EXPERIMENT ABORTED · LEVEL 02</p>
+          <h2 id="defeat-title">Array failure.</h2>
+          <p class="victory-message">Thermal containment was lost. Recover your data and recalibrate the chamber.</p>
+          <div class="victory-score">
+            <span>DATA RECOVERED</span>
+            <strong id="defeat-score">0000</strong>
+            <small>DATA POINTS</small>
+          </div>
+          <div class="victory-stats" aria-label="Run summary">
+            <div><span>HEAT SOURCES</span><strong id="defeat-sources">00 / 04</strong></div>
+            <div><span>RUN TIME</span><strong id="defeat-time">00:00</strong></div>
+            <div><span>ANODE STATE</span><strong>UNSTABLE</strong></div>
+          </div>
+          <p class="defeat-reason" id="defeat-reason" role="status">An overheated glass anode was struck.</p>
+          <div class="victory-actions">
+            <button class="defeat-menu" id="defeat-menu" type="button">RETURN TO MENU</button>
+            <button class="defeat-retry" id="defeat-retry" type="button">RESTART LEVEL 2 <span aria-hidden="true">↻</span></button>
           </div>
         </div>
       </section>

@@ -136,9 +136,13 @@ const elements = {
   hudScanDetail: document.querySelector("#hud-scan-detail"),
   missionComplete: document.querySelector("#mission-complete"),
   missionReward: document.querySelector("#mission-reward"),
-  missionFailed: document.querySelector("#mission-failed"),
-  missionFailureReason: document.querySelector("#mission-failure-reason"),
-  retryFailedLevel: document.querySelector("#retry-failed-level"),
+  defeatScreen: document.querySelector("#defeat-screen"),
+  defeatScore: document.querySelector("#defeat-score"),
+  defeatSources: document.querySelector("#defeat-sources"),
+  defeatTime: document.querySelector("#defeat-time"),
+  defeatReason: document.querySelector("#defeat-reason"),
+  defeatRetry: document.querySelector("#defeat-retry"),
+  defeatMenu: document.querySelector("#defeat-menu"),
   anodeTelemetry: document.querySelector("#anode-telemetry"),
   anodeTemperatureA: document.querySelector("#anode-temperature-a"),
   anodeTemperatureB: document.querySelector("#anode-temperature-b"),
@@ -146,18 +150,28 @@ const elements = {
   replayLevel: document.querySelector("#replay-level"),
   victoryScreen: document.querySelector("#victory-screen"),
   victoryScore: document.querySelector("#victory-score"),
+  victoryKickerText: document.querySelector("#victory-kicker-text"),
+  victoryTitleLevel: document.querySelector("#victory-title-level"),
+  victoryMessage: document.querySelector("#victory-message"),
   victorySources: document.querySelector("#victory-sources"),
   victoryShutters: document.querySelector("#victory-shutters"),
+  victorySecondaryLabel: document.querySelector("#victory-secondary-label"),
   victoryTime: document.querySelector("#victory-time"),
   victoryDetectionScore: document.querySelector("#victory-detection-score"),
   victoryAccuracyScore: document.querySelector("#victory-accuracy-score"),
   victoryClearanceScore: document.querySelector("#victory-clearance-score"),
+  victoryClearanceLabel: document.querySelector("#victory-clearance-label"),
   victoryUnlockStatus: document.querySelector("#victory-unlock-status"),
   victoryReplay: document.querySelector("#victory-replay"),
   victoryContinue: document.querySelector("#victory-continue"),
+  victoryReplayLabel: document.querySelector("#victory-replay-label"),
+  victoryContinueLabel: document.querySelector("#victory-continue-label"),
   level2Card: document.querySelector("#level-002-card"),
   level2Meta: document.querySelector("#level-002-meta"),
   level2Description: document.querySelector("#level-002-description"),
+  level3Card: document.querySelector("#level-003-card"),
+  level3Meta: document.querySelector("#level-003-meta"),
+  level3Description: document.querySelector("#level-003-description"),
   gameAnnouncement: document.querySelector("#game-announcement"),
   rhythmReadout: document.querySelector(".rhythm-readout"),
   rhythmMarker: document.querySelector("#rhythm-marker"),
@@ -231,6 +245,10 @@ let sensorEnergy = 100;
 let levelCompleted = false;
 let levelFailed = false;
 let level2Unlocked = false;
+let level3Unlocked = false;
+let completionBonus = 0;
+let victoryReplayLevelId = "001";
+let victoryContinueLevelId = "002";
 let anodeTemperatures = [];
 let levelStartedAt = performance.now();
 let lastGameTick = performance.now();
@@ -241,8 +259,10 @@ let ambientGain = null;
 let ambientOscillators = [];
 
 const level2UnlockStorageKey = "filament.level2-unlocked";
+const level3UnlockStorageKey = "filament.level3-unlocked";
 try {
   level2Unlocked = window.localStorage.getItem(level2UnlockStorageKey) === "true";
+  level3Unlocked = level2Unlocked && window.localStorage.getItem(level3UnlockStorageKey) === "true";
 } catch (error) {
   console.error("Unable to read campaign unlock progress.", error);
 }
@@ -263,6 +283,15 @@ function updateLevelUnlockState() {
     ? "Level 2, Thermal Drift, unlocked"
     : "Level 2, Thermal Drift, locked. Complete Filament Basics to unlock.");
   elements.level2Card.classList.toggle("is-unlocked", level2Unlocked);
+  elements.level3Card.disabled = !level3Unlocked;
+  elements.level3Meta.textContent = level3Unlocked ? "ADVANCED" : "LOCKED";
+  elements.level3Description.textContent = level3Unlocked
+    ? "High drive, tight timing, and three hidden signatures."
+    : "Complete Thermal Drift to unlock.";
+  elements.level3Card.setAttribute("aria-label", level3Unlocked
+    ? "Level 3, Deep Vacuum, unlocked"
+    : "Level 3, Deep Vacuum, locked. Complete Thermal Drift to unlock.");
+  elements.level3Card.classList.toggle("is-unlocked", level3Unlocked);
 }
 
 function unlockLevel2() {
@@ -274,6 +303,18 @@ function unlockLevel2() {
   } catch (error) {
     elements.victoryUnlockStatus.textContent = "LEVEL 02 UNLOCKED FOR THIS SESSION";
     console.error("Unable to save the Level 2 campaign unlock.", error);
+  }
+}
+
+function unlockLevel3() {
+  level3Unlocked = true;
+  updateLevelUnlockState();
+  try {
+    window.localStorage.setItem(level3UnlockStorageKey, "true");
+    elements.victoryUnlockStatus.textContent = "LEVEL 03 UNLOCKED · PROGRESS SAVED";
+  } catch (error) {
+    elements.victoryUnlockStatus.textContent = "LEVEL 03 UNLOCKED FOR THIS SESSION";
+    console.error("Unable to save the Level 3 campaign unlock.", error);
   }
 }
 
@@ -612,6 +653,8 @@ function processRhythmPulse(timestamp, beatIndex = Math.floor(rhythmElapsed / le
 
 function updateVictorySummary() {
   const detectedSources = heatSources.filter((source) => source.detected);
+  const gates = levels[sessionLevelId].gates || [];
+  const lanes = levels[sessionLevelId].laneYs || [];
   const baseRewards = detectedSources.length * 250;
   const accuracyRewards = detectedSources.reduce((total, source) => total + source.accuracyBonus, 0);
   const shutterRewards = detectedSources.reduce((total, source) => (
@@ -622,11 +665,31 @@ function updateVictorySummary() {
 
   elements.victoryScore.textContent = score.toLocaleString("en-US");
   elements.victorySources.textContent = `${String(detectedSources.length).padStart(2, "0")} / ${String(heatSources.length).padStart(2, "0")}`;
-  elements.victoryShutters.textContent = `${String((levels[sessionLevelId].gates || []).filter((gate) => gate.cleared).length).padStart(2, "0")} / ${String((levels[sessionLevelId].gates || []).length).padStart(2, "0")}`;
+  elements.victorySecondaryLabel.textContent = gates.length ? "SHUTTERS" : "SCAN LANES";
+  elements.victoryShutters.textContent = gates.length
+    ? `${String(gates.filter((gate) => gate.cleared).length).padStart(2, "0")} / ${String(gates.length).padStart(2, "0")}`
+    : `${String(lanes.length).padStart(2, "0")} / ${String(lanes.length).padStart(2, "0")}`;
   elements.victoryTime.textContent = `${minutes}:${seconds}`;
   elements.victoryDetectionScore.textContent = baseRewards.toLocaleString("en-US");
   elements.victoryAccuracyScore.textContent = accuracyRewards.toLocaleString("en-US");
-  elements.victoryClearanceScore.textContent = shutterRewards.toLocaleString("en-US");
+  elements.victoryClearanceLabel.textContent = gates.length ? "SHUTTER CLEARANCE" : "ARRAY CLEAR BONUS";
+  elements.victoryClearanceScore.textContent = (shutterRewards + completionBonus).toLocaleString("en-US");
+}
+
+function showCampaignVictory(nextLevelId) {
+  const levelNumber = String(Number(sessionLevelId)).padStart(2, "0");
+  const nextLevelNumber = String(Number(nextLevelId)).padStart(2, "0");
+  const sourceCount = heatSources.length;
+  victoryReplayLevelId = sessionLevelId;
+  victoryContinueLevelId = nextLevelId;
+  elements.victoryKickerText.textContent = `CAMPAIGN MILESTONE · ${levelNumber} / 03`;
+  elements.victoryTitleLevel.textContent = levels[sessionLevelId].name;
+  elements.victoryMessage.textContent = `All ${sourceCount} heat signatures identified. Level ${Number(nextLevelId)} is now unlocked.`;
+  elements.victoryReplayLabel.textContent = `REPLAY LEVEL ${Number(sessionLevelId)}`;
+  elements.victoryContinueLabel.textContent = `CONTINUE TO LEVEL ${nextLevelNumber}`;
+  updateVictorySummary();
+  elements.victoryScreen.hidden = false;
+  elements.victoryContinue.focus({ preventScroll: true });
 }
 
 function completeLevel() {
@@ -634,15 +697,19 @@ function completeLevel() {
   if (!heatSources.every((source) => source.detected)
     || !(levels[sessionLevelId].gates || []).every((gate) => gate.cleared)) return;
   levelCompleted = true;
+  completionBonus = sessionLevelId === "002" ? 500 : 0;
+  score += completionBonus;
   const gates = levels[sessionLevelId].gates || [];
   const clearance = gates.length ? ` · ${gates.length}/${gates.length} SHUTTERS CLEARED` : "";
-  elements.gameAnnouncement.textContent = `Level complete. Final score ${score}. All heat sources detected${gates.length ? " and both shutters cleared" : ""}.`;
+  const bonusMessage = completionBonus ? ` A ${completionBonus}-point array clearance reward was added.` : "";
+  elements.gameAnnouncement.textContent = `Level complete. Final score ${score}. All heat sources detected${gates.length ? " and both shutters cleared" : ""}.${bonusMessage}`;
   elements.missionReward.textContent = `ALL ${heatSources.length} HEAT SOURCES${clearance} · ${score} DATA`;
   if (sessionLevelId === "001") {
     unlockLevel2();
-    updateVictorySummary();
-    elements.victoryScreen.hidden = false;
-    elements.victoryContinue.focus({ preventScroll: true });
+    showCampaignVictory("002");
+  } else if (sessionLevelId === "002") {
+    unlockLevel3();
+    showCampaignVictory("003");
   } else {
     elements.missionComplete.hidden = false;
   }
@@ -655,14 +722,20 @@ function completeLevel() {
 function failLevel(reason) {
   if (levelFailed || levelCompleted) return;
   levelFailed = true;
-  elements.missionFailureReason.textContent = reason;
-  elements.missionFailed.hidden = false;
+  const detectedCount = heatSources.filter((source) => source.detected).length;
+  const minutes = String(Math.floor(elapsedSeconds / 60)).padStart(2, "0");
+  const seconds = String(Math.floor(elapsedSeconds % 60)).padStart(2, "0");
+  elements.defeatScore.textContent = score.toLocaleString("en-US");
+  elements.defeatSources.textContent = `${String(detectedCount).padStart(2, "0")} / ${String(heatSources.length).padStart(2, "0")}`;
+  elements.defeatTime.textContent = `${minutes}:${seconds}`;
+  elements.defeatReason.textContent = reason;
+  elements.defeatScreen.hidden = false;
   elements.gameAnnouncement.textContent = `Level failed. ${reason}. Retry the experiment after adjusting the scan.`;
   setRunning(false);
   elements.runToggle.disabled = true;
   elements.scanToggle.disabled = true;
   setScanEnabled(false);
-  elements.retryFailedLevel.focus({ preventScroll: true });
+  elements.defeatRetry.focus({ preventScroll: true });
 }
 
 function updateGameState() {
@@ -701,7 +774,7 @@ function startLevel(levelId) {
     console.error("Cannot start an unknown laboratory level.", levelId);
     return;
   }
-  if (levelId === "002" && !level2Unlocked) return;
+  if ((levelId === "002" && !level2Unlocked) || (levelId === "003" && !level3Unlocked)) return;
 
   elements.menuScreen.hidden = true;
   elements.appShell.hidden = false;
@@ -717,6 +790,7 @@ function startLevel(levelId) {
   rhythmElapsed = level.beatDuration / 2;
   lastBeatIndex = 0;
   score = 0;
+  completionBonus = 0;
   sensorEnergy = 100;
   levelCompleted = false;
   levelFailed = false;
@@ -743,7 +817,7 @@ function startLevel(levelId) {
   setAccuracyFeedback("SYNC", "AIM FOR THE PULSE");
   elements.gameAnnouncement.textContent = "";
   elements.missionComplete.hidden = true;
-  elements.missionFailed.hidden = true;
+  elements.defeatScreen.hidden = true;
   elements.victoryScreen.hidden = true;
   elements.drive.value = String(level.drive);
   elements.irradiance.value = String(level.irradiance);
@@ -1619,9 +1693,10 @@ elements.material.addEventListener("change", updateReadouts);
 elements.runToggle.addEventListener("click", () => setRunning(!running));
 elements.reset.addEventListener("click", () => startLevel("001"));
 elements.replayLevel.addEventListener("click", () => startLevel(sessionLevelId));
-elements.retryFailedLevel.addEventListener("click", () => startLevel(sessionLevelId));
-elements.victoryReplay.addEventListener("click", () => startLevel("001"));
-elements.victoryContinue.addEventListener("click", () => startLevel("002"));
+elements.defeatRetry.addEventListener("click", () => startLevel(sessionLevelId));
+elements.defeatMenu.addEventListener("click", returnToMainMenu);
+elements.victoryReplay.addEventListener("click", () => startLevel(victoryReplayLevelId));
+elements.victoryContinue.addEventListener("click", () => startLevel(victoryContinueLevelId));
 elements.victoryScreen.addEventListener("keydown", (event) => {
   if (event.key !== "Tab") return;
   if (event.shiftKey && document.activeElement === elements.victoryReplay) {
@@ -1630,6 +1705,16 @@ elements.victoryScreen.addEventListener("keydown", (event) => {
   } else if (!event.shiftKey && document.activeElement === elements.victoryContinue) {
     event.preventDefault();
     elements.victoryReplay.focus();
+  }
+});
+elements.defeatScreen.addEventListener("keydown", (event) => {
+  if (event.key !== "Tab") return;
+  if (event.shiftKey && document.activeElement === elements.defeatMenu) {
+    event.preventDefault();
+    elements.defeatRetry.focus();
+  } else if (!event.shiftKey && document.activeElement === elements.defeatRetry) {
+    event.preventDefault();
+    elements.defeatMenu.focus();
   }
 });
 elements.playGame.addEventListener("click", () => startLevel("001"));
