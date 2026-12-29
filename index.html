@@ -74,8 +74,8 @@
             <button class="level-card" type="button" data-level="001">
               <span class="level-number">01</span><span class="level-copy"><strong>FILAMENT BASICS</strong><small>Three hidden signatures. Two timed shutters.</small></span><span class="level-meta">BEGINNER</span><span class="level-arrow">↗</span>
             </button>
-            <button class="level-card" type="button" data-level="002">
-              <span class="level-number">02</span><span class="level-copy"><strong>THERMAL DRIFT</strong><small>Track an unstable radiation source.</small></span><span class="level-meta">SPECTRAL ANALYSIS</span><span class="level-arrow">↗</span>
+            <button class="level-card" id="level-002-card" type="button" data-level="002" disabled>
+              <span class="level-number">02</span><span class="level-copy"><strong>THERMAL DRIFT</strong><small id="level-002-description">Complete Filament Basics to unlock.</small></span><span class="level-meta" id="level-002-meta">LOCKED</span><span class="level-arrow">↗</span>
             </button>
             <button class="level-card" type="button" data-level="003">
               <span class="level-number">03</span><span class="level-copy"><strong>DEEP VACUUM</strong><small>Push the detector to its limits.</small></span><span class="level-meta">ADVANCED</span><span class="level-arrow">↗</span>
@@ -163,6 +163,34 @@
         <span id="mission-reward">ALL 3 HEAT SOURCES DETECTED</span>
         <button id="replay-level" type="button">REPLAY LEVEL <span aria-hidden="true">↻</span></button>
       </div>
+      <section class="victory-screen" id="victory-screen" role="dialog" aria-modal="true" aria-labelledby="victory-title" hidden>
+        <div class="victory-particles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="victory-panel">
+          <p class="victory-kicker"><span></span> CAMPAIGN MILESTONE · 01 / 03</p>
+          <h2 id="victory-title">Filament basics <span>complete.</span></h2>
+          <p class="victory-message">All three heat signatures identified. The next experiment is now available.</p>
+          <div class="victory-score">
+            <span>FINAL THERMAL DATA</span>
+            <strong id="victory-score">0000</strong>
+            <small>DATA POINTS</small>
+          </div>
+          <div class="victory-stats" aria-label="Mission results">
+            <div><span>HEAT SIGNATURES</span><strong id="victory-sources">03 / 03</strong></div>
+            <div><span>SHUTTERS</span><strong id="victory-shutters">02 / 02</strong></div>
+            <div><span>RUN TIME</span><strong id="victory-time">00:00</strong></div>
+          </div>
+          <div class="victory-breakdown" aria-label="Score breakdown">
+            <div><span>DETECTION REWARDS</span><strong id="victory-detection-score">0000</strong></div>
+            <div><span>PRECISION BONUS</span><strong id="victory-accuracy-score">0000</strong></div>
+            <div><span>SHUTTER CLEARANCE</span><strong id="victory-clearance-score">0000</strong></div>
+          </div>
+          <p class="victory-unlock" id="victory-unlock-status">LEVEL 02 UNLOCKED · PROGRESS SAVED</p>
+          <div class="victory-actions">
+            <button class="victory-replay" id="victory-replay" type="button">REPLAY LEVEL 1 <span aria-hidden="true">↻</span></button>
+            <button class="victory-continue" id="victory-continue" type="button">CONTINUE TO LEVEL 2 <span aria-hidden="true">→</span></button>
+          </div>
+        </div>
+      </section>
 
       <main class="workspace">
         <aside class="control-panel">
