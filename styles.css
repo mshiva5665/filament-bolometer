@@ -286,6 +286,13 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .instrument-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 23px; }
 .instrument-heading h2 { margin: 8px 0 0; font-size: 22px; font-weight: 500; letter-spacing: -.035em; }
 .heading-separator { padding: 0 5px; color: #3f515b; }
+.instrument-actions { display: flex; align-items: center; gap: 8px; }
+.audio-toggle { min-width: 78px; height: 33px; padding: 0 9px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid #33404a; border-radius: 2px; background: #10151b; color: #84919a; font: 8px var(--mono); letter-spacing: .06em; cursor: pointer; }
+.audio-toggle:hover, .audio-toggle:focus-visible { border-color: #648a83; outline: none; color: #d4e6df; }
+.audio-toggle[aria-pressed="true"] { border-color: #397c71; color: #9aefdb; box-shadow: 0 0 11px #54d9bc1c; }
+.audio-toggle:disabled { opacity: .55; cursor: wait; }
+.audio-feedback { display: block; margin: -16px 0 8px; color: #dc9c85; font: 8px var(--mono); text-align: right; }
+.audio-feedback:empty { display: none; }
 .run-button { min-width: 105px; height: 33px; padding: 0 12px; border: 1px solid #326b67; border-radius: 2px; background: #10201f; color: #83e6d5; font: 9px var(--mono); letter-spacing: .1em; cursor: pointer; }
 .run-button:hover { background: #16302e; }
 .run-icon { margin-right: 8px; }
@@ -584,6 +591,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
   .reset-button { margin-top: 0; min-height: 53px; }
   .instrument { padding: 25px 18px 18px; }
   .instrument-heading h2 { font-size: 20px; }
+  .audio-toggle { min-width: 66px; padding: 0 7px; font-size: 7px; }
   .lab-environment { height: 150px; }
   .target-progress { grid-template-columns: minmax(0, 1fr) minmax(70px, 1fr); gap: 7px 10px; margin-bottom: 12px; padding: 7px 9px; }
   .target-progress > small { grid-column: 1 / -1; }
@@ -625,6 +633,9 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
   .readout-card { min-height: 94px; }
   .readout-value { margin-top: 8px; }
   .instrument-footer { flex-direction: column; }
+  .instrument-actions { gap: 5px; }
+  .run-button { min-width: 84px; padding: 0 8px; font-size: 8px; }
+  .audio-toggle { min-width: 58px; gap: 5px; font-size: 6px; }
   .control-footer { grid-template-columns: 1fr; }
   .emp-status { flex-wrap: wrap; gap: 6px; }
   .emp-status-detail { flex-basis: calc(100% - 15px); margin-left: 15px; text-align: left; }

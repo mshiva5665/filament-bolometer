@@ -57,8 +57,8 @@
             <button class="menu-button" id="instructions-control" type="button">
               <span class="button-symbol" aria-hidden="true">⌘</span><span>INSTRUCTIONS</span><span class="button-arrow" aria-hidden="true">↗</span>
             </button>
-            <button class="menu-button sound-button" id="sound-toggle" type="button" aria-pressed="false">
-              <span class="button-symbol sound-glyph" aria-hidden="true">♫</span><span>AMBIENT SOUND</span><span class="sound-state" id="sound-state">OFF</span>
+            <button class="menu-button sound-button" id="sound-toggle" type="button" aria-pressed="false" aria-label="Unmute game audio">
+              <span class="button-symbol sound-glyph" aria-hidden="true">♫</span><span>LAB AUDIO</span><span class="sound-state" id="sound-state">MUTED</span>
             </button>
             <p class="sound-feedback" id="sound-feedback" aria-live="polite"></p>
           </nav>
@@ -272,8 +272,12 @@
               <h2>Bolometer response</h2>
               <span class="active-level" id="active-level">LEVEL 01 <i>·</i> FILAMENT BASICS</span>
             </div>
-            <button class="run-button" id="run-toggle" type="button" aria-label="Pause simulation"><span class="run-icon" aria-hidden="true">Ⅱ</span><span>PAUSE</span></button>
+            <div class="instrument-actions">
+              <button class="audio-toggle" id="game-sound-toggle" type="button" aria-pressed="false" aria-label="Unmute game audio"><span aria-hidden="true">♫</span><span id="game-sound-state">MUTED</span></button>
+              <button class="run-button" id="run-toggle" type="button" aria-label="Pause simulation"><span class="run-icon" aria-hidden="true">Ⅱ</span><span>PAUSE</span></button>
+            </div>
           </div>
+          <span class="audio-feedback" id="game-sound-feedback" role="status" aria-live="polite"></span>
 
           <section class="lab-environment" id="sensor-controls" aria-label="Interactive bolometer sensor. Move the mouse or use WASD and arrow keys to aim along the single lane. Press Space to toggle the scanning beam." aria-describedby="sensor-help" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight W A S D Space" tabindex="0">
             <canvas id="lab-canvas" role="img" aria-label="Glowing tungsten filament and three hidden heat sources behind timed shutters in a glass vacuum chamber"></canvas>

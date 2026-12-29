@@ -190,6 +190,9 @@ const elements = {
   soundToggle: document.querySelector("#sound-toggle"),
   soundState: document.querySelector("#sound-state"),
   soundFeedback: document.querySelector("#sound-feedback"),
+  gameSoundToggle: document.querySelector("#game-sound-toggle"),
+  gameSoundState: document.querySelector("#game-sound-state"),
+  gameSoundFeedback: document.querySelector("#game-sound-feedback"),
   returnToMenu: document.querySelector("#return-to-menu"),
   experimentNumber: document.querySelector("#experiment-number"),
   activeLevel: document.querySelector("#active-level"),
@@ -356,10 +359,19 @@ let lastUsedSwitch = "scan";
 let levelStartedAt = performance.now();
 let lastGameTick = performance.now();
 let lastAccuracyEvent = null;
-let ambientEnabled = false;
+let audioEnabled = false;
 let audioContext = null;
+let masterGain = null;
 let ambientGain = null;
 let ambientOscillators = [];
+let scanGain = null;
+let scanFilter = null;
+let scanOscillators = [];
+let musicInterval = null;
+let musicStep = 0;
+let lastAnodeAudioState = "stable";
+let lastReactorAudioState = "stable";
+let lastEmpAudioState = "standby";
 
 const level2UnlockStorageKey = "filament.level2-unlocked";
 const level3UnlockStorageKey = "filament.level3-unlocked";
@@ -482,6 +494,7 @@ function updateAnodeTelemetry() {
   elements.anodeTelemetry.hidden = !hasAnodes;
   if (!hasAnodes) {
     elements.anodeWarning.hidden = true;
+    lastAnodeAudioState = "stable";
     return;
   }
 
@@ -506,6 +519,12 @@ function updateAnodeTelemetry() {
   ), 0);
   const hottestTemperature = anodeTemperatures[hottestLane];
   const laneLabel = String.fromCharCode(65 + hottestLane);
+  const audioState = hottestTemperature >= rhythm.anodeCriticalTemperature ? "critical"
+    : hottestTemperature >= rhythm.anodeWarningTemperature ? "warning" : "stable";
+  if (audioState !== lastAnodeAudioState) {
+    if (audioState !== "stable") playWarningAlarm(audioState === "critical");
+    lastAnodeAudioState = audioState;
+  }
   const warning = hottestTemperature >= rhythm.anodeCriticalTemperature
     ? `CRITICAL HEAT · LANE ${laneLabel} · PAUSE TO COOL`
     : hottestTemperature >= rhythm.anodeWarningTemperature
@@ -526,6 +545,10 @@ function updateReactorTelemetry() {
 
   const thermalState = reactorTemperature >= level.reactorCriticalTemperature ? "critical"
     : reactorTemperature >= level.reactorWarningTemperature ? "warning" : "stable";
+  if (thermalState !== lastReactorAudioState) {
+    if (thermalState !== "stable") playWarningAlarm(thermalState === "critical");
+    lastReactorAudioState = thermalState;
+  }
   const temperature = Math.round(reactorTemperature);
   const fill = Math.min(100, (reactorTemperature / level.reactorFailureTemperature) * 100);
   elements.reactorTemperature.textContent = `${temperature} K`;
@@ -609,10 +632,18 @@ function updateEmpStatus() {
   elements.empStatus.hidden = !empEnabled;
   elements.sensorControls.classList.toggle("is-emp-warning", isWarning);
   elements.sensorControls.classList.toggle("is-emp-locked", isLocked);
-  if (!empEnabled) return;
+  if (!empEnabled) {
+    lastEmpAudioState = "standby";
+    return;
+  }
 
   const switchLabel = lastUsedSwitch === "run" ? "PAUSE / RESUME" : "SCAN SWEEP";
   const state = isLocked ? "locked" : isWarning ? "warning" : "standby";
+  if (state !== lastEmpAudioState) {
+    if (state === "warning") playEmpWarningSound();
+    else if (state === "locked") playEmpDischargeSound();
+    lastEmpAudioState = state;
+  }
   const label = isLocked
     ? "EMP SWITCH LOCKED"
     : isWarning ? "EMP DISCHARGE IMMINENT" : "NEXT EMP PULSE";
@@ -847,6 +878,7 @@ function processRhythmPulse(timestamp, beatIndex = Math.floor(rhythmElapsed / le
   if (lockHits >= requiredHits) {
     target.source.detected = true;
     target.source.detectedAt = timestamp;
+    playDetectionSound();
     if (gate) gate.cleared = true;
     const gateReward = gate ? gate.reward : 0;
     const reward = 250 + target.source.accuracyBonus + gateReward;
@@ -916,6 +948,7 @@ function completeLevel() {
   if (!heatSources.every((source) => source.detected)
     || !(levels[sessionLevelId].gates || []).every((gate) => gate.cleared)) return;
   levelCompleted = true;
+  playVictorySound();
   completionBonus = sessionLevelId === "002" ? 500 : sessionLevelId === "004" ? 1000 : 0;
   score += completionBonus;
   const gates = levels[sessionLevelId].gates || [];
@@ -944,6 +977,7 @@ function completeLevel() {
 function failLevel(reason) {
   if (levelFailed || levelCompleted) return;
   levelFailed = true;
+  playDefeatSound();
   const detectedCount = heatSources.filter((source) => source.detected).length;
   const minutes = String(Math.floor(elapsedSeconds / 60)).padStart(2, "0");
   const seconds = String(Math.floor(elapsedSeconds % 60)).padStart(2, "0");
@@ -1071,6 +1105,9 @@ function startLevel(levelId) {
   empLockRemaining = 0;
   empLockedSwitch = null;
   lastUsedSwitch = "scan";
+  lastAnodeAudioState = "stable";
+  lastReactorAudioState = "stable";
+  lastEmpAudioState = "standby";
   levelCompleted = false;
   levelFailed = false;
   anodeTemperatures = level.anodeInitialTemperature ? level.laneYs.map(() => level.anodeInitialTemperature) : [];
@@ -1130,8 +1167,14 @@ function returnToMainMenu() {
 }
 
 function updateSoundControl() {
-  elements.soundToggle.setAttribute("aria-pressed", String(ambientEnabled));
-  elements.soundState.textContent = ambientEnabled ? "ON" : "OFF";
+  const state = audioEnabled ? "ON" : "MUTED";
+  const label = audioEnabled ? "Mute all game audio" : "Unmute all game audio";
+  [elements.soundToggle, elements.gameSoundToggle].forEach((toggle) => {
+    toggle.setAttribute("aria-pressed", String(audioEnabled));
+    toggle.setAttribute("aria-label", label);
+  });
+  elements.soundState.textContent = state;
+  elements.gameSoundState.textContent = state;
 }
 
 function updateAimReadout() {
@@ -1211,12 +1254,15 @@ function handleSensorKeydown(event) {
 
 function setScanEnabled(enabled) {
   if (enabled && isEmpSwitchLocked("scan")) return;
+  const wasEnabled = scanEnabled;
   if (enabled && (sensorEnergy <= 0 || levelCompleted || levelFailed)) {
     scanEnabled = false;
     elements.scanToggle.setAttribute("aria-pressed", "false");
     elements.scanToggle.setAttribute("aria-label", "Resume scanning beam");
     elements.scanState.textContent = "OFF";
     elements.scanToggle.disabled = levelCompleted || levelFailed || isEmpSwitchLocked("scan");
+    if (wasEnabled) playScanSwitchSound(false);
+    updateScanAudio();
     updateGameHud();
     return;
   }
@@ -1233,56 +1279,228 @@ function setScanEnabled(enabled) {
   } else if (scanEnabled && running) {
     setAccuracyFeedback("SYNC", "WAIT FOR PULSE");
   }
+  if (wasEnabled !== scanEnabled) playScanSwitchSound(scanEnabled);
+  updateScanAudio();
   updateGameHud();
   updateRhythmReadout();
   drawLaboratory(performance.now());
 }
 
-async function toggleAmbientSound() {
+function initializeAudioGraph() {
+  if (masterGain) return;
+
+  masterGain = audioContext.createGain();
+  masterGain.gain.setValueAtTime(0, audioContext.currentTime);
+  masterGain.connect(audioContext.destination);
+
+  ambientGain = audioContext.createGain();
+  ambientGain.gain.setValueAtTime(0.012, audioContext.currentTime);
+  ambientGain.connect(masterGain);
+  ambientOscillators = [48, 72].map((frequency, index) => {
+    const oscillator = audioContext.createOscillator();
+    oscillator.type = index === 0 ? "sine" : "triangle";
+    oscillator.frequency.value = frequency;
+    oscillator.connect(ambientGain);
+    oscillator.start();
+    return oscillator;
+  });
+
+  scanGain = audioContext.createGain();
+  scanGain.gain.setValueAtTime(0, audioContext.currentTime);
+  scanGain.connect(masterGain);
+  scanFilter = audioContext.createBiquadFilter();
+  scanFilter.type = "lowpass";
+  scanFilter.frequency.value = 260;
+  scanFilter.Q.value = 1.2;
+  scanFilter.connect(scanGain);
+  scanOscillators = [92, 184].map((frequency, index) => {
+    const oscillator = audioContext.createOscillator();
+    oscillator.type = index === 0 ? "triangle" : "sine";
+    oscillator.frequency.value = frequency;
+    oscillator.connect(scanFilter);
+    oscillator.start();
+    return oscillator;
+  });
+
+  const scanLfo = audioContext.createOscillator();
+  const scanLfoDepth = audioContext.createGain();
+  scanLfo.frequency.value = 0.32;
+  scanLfoDepth.gain.value = 90;
+  scanLfo.connect(scanLfoDepth);
+  scanLfoDepth.connect(scanFilter.frequency);
+  scanLfo.start();
+}
+
+function updateScanAudio() {
+  if (!audioContext || !scanGain) return;
+  const targetGain = audioEnabled && running && scanEnabled ? 0.045 : 0;
+  scanGain.gain.cancelScheduledValues(audioContext.currentTime);
+  scanGain.gain.setTargetAtTime(targetGain, audioContext.currentTime, 0.12);
+}
+
+function playAudioTone(frequency, duration, volume, type = "sine", delay = 0, endFrequency = frequency) {
+  if (!audioEnabled || !audioContext || !masterGain) return;
+
+  const startAt = audioContext.currentTime + delay;
+  const oscillator = audioContext.createOscillator();
+  const envelope = audioContext.createGain();
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, startAt);
+  if (endFrequency !== frequency) {
+    oscillator.frequency.exponentialRampToValueAtTime(Math.max(1, endFrequency), startAt + duration);
+  }
+  envelope.gain.setValueAtTime(0.0001, startAt);
+  envelope.gain.exponentialRampToValueAtTime(volume, startAt + Math.min(0.04, duration / 3));
+  envelope.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+  oscillator.connect(envelope);
+  envelope.connect(masterGain);
+  oscillator.start(startAt);
+  oscillator.stop(startAt + duration + 0.03);
+}
+
+function playAudioNoise(delay, duration, volume, centerFrequency) {
+  if (!audioEnabled || !audioContext || !masterGain) return;
+
+  const startAt = audioContext.currentTime + delay;
+  const frameCount = Math.ceil(audioContext.sampleRate * duration);
+  const noiseBuffer = audioContext.createBuffer(1, frameCount, audioContext.sampleRate);
+  const channel = noiseBuffer.getChannelData(0);
+  for (let index = 0; index < frameCount; index += 1) {
+    channel[index] = Math.random() * 2 - 1;
+  }
+  const source = audioContext.createBufferSource();
+  const filter = audioContext.createBiquadFilter();
+  const envelope = audioContext.createGain();
+  source.buffer = noiseBuffer;
+  filter.type = "bandpass";
+  filter.frequency.value = centerFrequency;
+  filter.Q.value = 0.8;
+  envelope.gain.setValueAtTime(0.0001, startAt);
+  envelope.gain.exponentialRampToValueAtTime(volume, startAt + 0.015);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+  source.connect(filter);
+  filter.connect(envelope);
+  envelope.connect(masterGain);
+  source.start(startAt);
+  source.stop(startAt + duration + 0.02);
+}
+
+function playBackgroundNote() {
+  if (!audioEnabled) return;
+  const notes = [110, 164.81, 220, 146.83, 196, 246.94, 164.81, 220];
+  const frequency = notes[musicStep % notes.length];
+  musicStep += 1;
+  playAudioTone(frequency, 1.65, 0.025, "sine");
+  playAudioTone(frequency * 1.5, 1.1, 0.007, "triangle");
+}
+
+function startBackgroundMusic() {
+  if (musicInterval !== null) return;
+  musicStep = 0;
+  playBackgroundNote();
+  musicInterval = window.setInterval(playBackgroundNote, 1800);
+}
+
+function stopBackgroundMusic() {
+  if (musicInterval === null) return;
+  window.clearInterval(musicInterval);
+  musicInterval = null;
+}
+
+function playScanSwitchSound(enabled) {
+  playAudioTone(enabled ? 420 : 320, 0.12, 0.035, "sine", 0, enabled ? 620 : 190);
+}
+
+function playDetectionSound() {
+  [659.25, 880, 1174.66].forEach((frequency, index) => {
+    playAudioTone(frequency, 0.2, 0.055, "sine", index * 0.085);
+  });
+}
+
+function playEmpWarningSound() {
+  playAudioTone(540, 0.16, 0.07, "square");
+  playAudioTone(680, 0.16, 0.07, "square", 0.25);
+}
+
+function playEmpDischargeSound() {
+  playAudioTone(118, 0.5, 0.12, "sawtooth", 0, 38);
+  playAudioTone(980, 0.22, 0.045, "sine", 0.02, 170);
+  playAudioNoise(0, 0.32, 0.055, 1250);
+}
+
+function playWarningAlarm(critical = false) {
+  const frequency = critical ? 920 : 720;
+  playAudioTone(frequency, 0.19, 0.08, "square");
+  playAudioTone(frequency * 0.78, 0.2, 0.07, "square", 0.27);
+}
+
+function playVictorySound() {
+  [523.25, 659.25, 783.99, 1046.5].forEach((frequency, index) => {
+    playAudioTone(frequency, 0.62, 0.07, "sine", index * 0.16);
+  });
+}
+
+function playDefeatSound() {
+  playAudioTone(260, 0.45, 0.09, "triangle", 0, 92);
+  playAudioTone(130, 0.62, 0.06, "sine", 0.22, 65);
+}
+
+async function toggleGameAudio() {
   elements.soundToggle.disabled = true;
+  elements.gameSoundToggle.disabled = true;
   elements.soundFeedback.textContent = "";
+  elements.gameSoundFeedback.textContent = "";
   try {
-    if (ambientEnabled) {
-      if (audioContext && ambientGain) {
-        ambientGain.gain.setTargetAtTime(0, audioContext.currentTime, 0.05);
-        ambientOscillators.forEach((oscillator) => oscillator.stop(audioContext.currentTime + 0.2));
+    if (audioEnabled) {
+      audioEnabled = false;
+      stopBackgroundMusic();
+      if (masterGain && audioContext) {
+        masterGain.gain.setTargetAtTime(0, audioContext.currentTime, 0.06);
       }
-      ambientGain = null;
-      ambientOscillators = [];
-      ambientEnabled = false;
+      updateScanAudio();
       updateSoundControl();
+      window.setTimeout(() => {
+        if (!audioEnabled && audioContext && audioContext.state === "running") audioContext.suspend();
+      }, 220);
       return;
     }
 
     const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextConstructor) {
       elements.soundFeedback.textContent = "AUDIO IS NOT AVAILABLE IN THIS BROWSER.";
+      elements.gameSoundFeedback.textContent = "AUDIO IS NOT AVAILABLE IN THIS BROWSER.";
       return;
     }
 
     audioContext = audioContext || new AudioContextConstructor();
     await audioContext.resume();
-    ambientGain = audioContext.createGain();
-    ambientGain.gain.setValueAtTime(0, audioContext.currentTime);
-    ambientGain.gain.setTargetAtTime(0.009, audioContext.currentTime, 0.4);
-    ambientGain.connect(audioContext.destination);
-    ambientOscillators = [48, 72].map((frequency, index) => {
-      const oscillator = audioContext.createOscillator();
-      oscillator.type = index === 0 ? "sine" : "triangle";
-      oscillator.frequency.value = frequency;
-      oscillator.connect(ambientGain);
-      oscillator.start();
-      return oscillator;
-    });
-    ambientEnabled = true;
+    initializeAudioGraph();
+    audioEnabled = true;
+    masterGain.gain.cancelScheduledValues(audioContext.currentTime);
+    masterGain.gain.setTargetAtTime(0.58, audioContext.currentTime, 0.12);
     updateSoundControl();
+    updateScanAudio();
+    if (!elements.appShell.hidden) {
+      lastAnodeAudioState = "stable";
+      lastReactorAudioState = "stable";
+      lastEmpAudioState = "standby";
+      updateAnodeTelemetry();
+      updateReactorTelemetry();
+      updateEmpStatus();
+    }
+    startBackgroundMusic();
   } catch (error) {
-    ambientEnabled = false;
+    audioEnabled = false;
+    stopBackgroundMusic();
+    if (masterGain && audioContext) masterGain.gain.setTargetAtTime(0, audioContext.currentTime, 0.06);
+    updateScanAudio();
     updateSoundControl();
     elements.soundFeedback.textContent = "AUDIO COULD NOT START. CHECK BROWSER PERMISSIONS.";
-    console.error("Unable to toggle ambient laboratory audio.", error);
+    elements.gameSoundFeedback.textContent = "AUDIO COULD NOT START. CHECK BROWSER PERMISSIONS.";
+    console.error("Unable to toggle laboratory audio.", error);
   } finally {
     elements.soundToggle.disabled = false;
+    elements.gameSoundToggle.disabled = false;
   }
 }
 
@@ -2508,6 +2726,7 @@ function setRunning(nextRunning) {
     : '<span class="run-icon" aria-hidden="true">▶</span><span>RESUME</span>';
   elements.runToggle.setAttribute("aria-label", running ? "Pause simulation" : "Resume simulation");
   elements.runToggle.disabled = levelCompleted || levelFailed || isEmpSwitchLocked("run");
+  updateScanAudio();
   updateGameHud();
   updateRhythmReadout();
 }
@@ -2553,7 +2772,8 @@ elements.defeatScreen.addEventListener("keydown", (event) => {
 elements.playGame.addEventListener("click", () => startLevel("001"));
 elements.levelSelect.addEventListener("click", () => showMenuView("levels"));
 elements.instructions.addEventListener("click", () => showMenuView("instructions"));
-elements.soundToggle.addEventListener("click", toggleAmbientSound);
+elements.soundToggle.addEventListener("click", toggleGameAudio);
+elements.gameSoundToggle.addEventListener("click", toggleGameAudio);
 elements.returnToMenu.addEventListener("click", returnToMainMenu);
 elements.sensorControls.addEventListener("pointermove", aimSensorAtPointer);
 elements.sensorControls.addEventListener("pointerdown", (event) => {
