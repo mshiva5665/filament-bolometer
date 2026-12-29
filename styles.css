@@ -289,14 +289,21 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .run-button:hover { background: #16302e; }
 .run-icon { margin-right: 8px; }
 .lab-environment { height: 172px; position: relative; overflow: hidden; margin-bottom: 14px; border: 1px solid #2b3b43; border-radius: 3px; background: radial-gradient(ellipse at 62% 52%, #172c30 0, #10191f 46%, #10151b 100%); box-shadow: inset 0 0 28px #05080a88, 0 8px 25px #0002; cursor: crosshair; touch-action: pan-y; user-select: none; }
+.app-shell.is-emp-overload .lab-environment { border-color: #445b85; background: radial-gradient(ellipse at 57% 35%, #381a1c 0, #171b2d 46%, #0b121d 100%); box-shadow: inset 0 0 33px #070a1688, 0 0 22px #3b70c529; }
 .lab-environment:focus-visible { outline: 2px solid #70cbb8; outline-offset: 3px; }
+.app-shell.is-emp-overload .lab-environment:focus-visible { outline-color: #65baff; }
 .lab-environment::after { position: absolute; inset: 0; background: linear-gradient(90deg, #0b1118ee 0%, #0b1118bb 22%, transparent 46%, transparent 78%, #0b111866 100%); content: ""; pointer-events: none; }
+.app-shell.is-emp-overload .lab-environment::after { background: linear-gradient(90deg, #0b1118e8 0%, #0b11189c 22%, transparent 46%, transparent 78%, #0b111866 100%); }
 #lab-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .target-progress { min-height: 36px; display: grid; grid-template-columns: 132px minmax(80px, 1fr) auto; align-items: center; gap: 12px; margin: -2px 0 14px; padding: 7px 11px; border: 1px solid #25343a; border-radius: 2px; background: linear-gradient(100deg, #10181b, #0e1519); }
+.app-shell.is-emp-overload .target-progress { border-color: #49333a; background: linear-gradient(100deg, #1e171b, #111521); }
 .target-progress-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #77948d; font: 7px var(--mono); letter-spacing: .08em; white-space: nowrap; }
 .target-progress-head strong { color: #c7e7d8; font-weight: 500; }
+.app-shell.is-emp-overload .target-progress-head strong { color: #ffb37e; }
 .target-progress-meter { height: 5px; overflow: hidden; border: 1px solid #38514d; background: #080f12; }
+.app-shell.is-emp-overload .target-progress-meter { border-color: #47608b; }
 .target-progress-meter > span { width: 0; height: 100%; display: block; background: linear-gradient(90deg, #5dc9a6, #b7f8c8); box-shadow: 0 0 8px #79efc2a8; transition: width .25s ease-out; }
+.app-shell.is-emp-overload .target-progress-meter > span { background: linear-gradient(90deg, #ff6638, #62bcff); box-shadow: 0 0 8px #52aaffaa; }
 .target-progress > small { color: #83a79a; font: 7px var(--mono); letter-spacing: .045em; white-space: nowrap; }
 .anode-telemetry { min-height: 29px; margin: -7px 0 14px; padding: 5px 9px; display: flex; flex-wrap: wrap; align-items: center; gap: 7px 13px; border: 1px solid #393449; background: linear-gradient(100deg, #151521, #11141d); }
 .anode-telemetry-label { color: #918fa8; font: 7px var(--mono); letter-spacing: .09em; }
@@ -321,10 +328,14 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .lab-environment.is-dual-lane .aim-reticle { border-color: #bac5ff; box-shadow: 0 0 10px #95a6ff66, inset 0 0 7px #95a6ff44; }
 .lab-environment.is-dual-lane .aim-reticle::before, .lab-environment.is-dual-lane .aim-reticle::after { background: #c0caff; }
 .lab-environment.is-dual-lane .aim-reticle span { background: #eef0ff; box-shadow: 0 0 7px #b7c2ff; }
+.lab-environment.is-emp-overload .aim-reticle { border-color: #92caff; box-shadow: 0 0 11px #58aaff88, inset 0 0 7px #58aaff55; }
+.lab-environment.is-emp-overload .aim-reticle::before, .lab-environment.is-emp-overload .aim-reticle::after { background: #a6d7ff; }
+.lab-environment.is-emp-overload .aim-reticle span { background: #e8f7ff; box-shadow: 0 0 8px #83caff; }
 .sensor-help { position: absolute; z-index: 2; right: 128px; bottom: 9px; left: 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #90aaa5; font: 7px var(--mono); letter-spacing: .06em; pointer-events: none; }
 .sensor-help i { padding: 0 3px; color: #69b9a9; font-style: normal; }
 #aim-readout { color: #a4d9cd; white-space: nowrap; }
 .lab-environment.is-dual-lane #aim-readout { color: #bcc8ff; }
+.lab-environment.is-emp-overload #aim-readout { color: #91cfff; }
 .rhythm-readout { height: 15px; position: absolute; z-index: 2; bottom: 34px; left: 16px; display: flex; align-items: center; gap: 7px; pointer-events: none; }
 .rhythm-label, .rhythm-status { color: #779c95; font: 7px var(--mono); letter-spacing: .08em; }
 .rhythm-status { min-width: 33px; color: #86b8a8; text-align: right; }
@@ -341,6 +352,11 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .rhythm-readout.is-dual-lane .rhythm-marker { background: #bdc7ff; box-shadow: 0 0 7px #a3b2ff, 0 0 13px #8196ff66; }
 .rhythm-readout.is-dual-lane.is-window .rhythm-status { color: #e0e5ff; text-shadow: 0 0 8px #929fff; }
 .rhythm-readout.is-dual-lane.is-window .rhythm-marker { background: #eef0ff; box-shadow: 0 0 8px #c8ceff, 0 0 15px #91a1ff; }
+.lab-environment.is-emp-overload .rhythm-label, .lab-environment.is-emp-overload .rhythm-status { color: #83bfff; }
+.lab-environment.is-emp-overload .rhythm-track { border-color: #5686be; }
+.lab-environment.is-emp-overload .rhythm-window, .lab-environment.is-emp-overload .rhythm-track::after { border-color: #68baff; background: #348fff40; box-shadow: 3px 0 8px #4caaff55; }
+.lab-environment.is-emp-overload .rhythm-marker { background: #b9e7ff; box-shadow: 0 0 8px #69bdff, 0 0 15px #469fff; }
+.lab-environment.is-emp-overload .rhythm-readout.is-window .rhythm-status { color: #e1f5ff; text-shadow: 0 0 8px #68baff; }
 .accuracy-feedback { position: absolute; z-index: 2; right: 13px; bottom: 35px; color: #89a49b; font: 7px var(--mono); letter-spacing: .09em; pointer-events: none; transition: color .15s, text-shadow .15s; }
 .accuracy-feedback[data-rating="PERFECT"] { color: #d5ff9d; text-shadow: 0 0 10px #d1ff825e; }
 .accuracy-feedback[data-rating="GREAT"] { color: #a5ffe0; text-shadow: 0 0 9px #71ffd455; }
@@ -352,9 +368,14 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .lab-environment.is-dual-lane .accuracy-feedback[data-rating="PERFECT"] { color: #e4e9ff; text-shadow: 0 0 10px #aebaff88; }
 .lab-environment.is-dual-lane .accuracy-feedback[data-rating="GREAT"] { color: #c7d0ff; text-shadow: 0 0 9px #9dacff77; }
 .lab-environment.is-dual-lane .accuracy-feedback[data-rating="GOOD"] { color: #b9c8ff; text-shadow: 0 0 8px #839dff66; }
+.lab-environment.is-emp-overload .accuracy-feedback[data-rating="PERFECT"], .lab-environment.is-emp-overload .accuracy-feedback[data-rating="GREAT"] { color: #bce7ff; text-shadow: 0 0 9px #61baff88; }
+.lab-environment.is-emp-overload .accuracy-feedback[data-rating="MISS"] { color: #ff9e77; }
 .scan-toggle { min-width: 108px; height: 25px; position: absolute; z-index: 3; right: 13px; bottom: 7px; padding: 0 8px; display: flex; align-items: center; gap: 6px; border: 1px solid #71c5b16b; border-radius: 2px; background: #091414e8; color: #a4cfc4; font: 7px var(--mono); letter-spacing: .06em; cursor: pointer; transition: color .2s, border-color .2s, box-shadow .2s; }
 .lab-environment.is-dual-lane .scan-toggle { border-color: #8a94e677; background: #0e1122e8; color: #c2cbff; }
 .lab-environment.is-dual-lane .scan-toggle[aria-pressed="true"] .scan-status-dot { background: #aab6ff; box-shadow: 0 0 8px #aab6ff; }
+.lab-environment.is-emp-overload .scan-toggle { border-color: #547db0; background: #0b1424e8; color: #a9d8ff; }
+.lab-environment.is-emp-overload .scan-toggle[aria-pressed="true"] .scan-status-dot { background: #66baff; box-shadow: 0 0 8px #66baff; }
+.lab-environment.is-emp-overload .scan-toggle[aria-pressed="true"] .scan-toggle-state { color: #9ed7ff; }
 .scan-toggle:hover, .scan-toggle:focus-visible { border-color: #92f5df; outline: none; color: #defff5; box-shadow: 0 0 12px #55d9bd36; }
 .scan-toggle:disabled, .run-button:disabled { opacity: .55; cursor: not-allowed; }
 .scan-status-dot { width: 5px; height: 5px; flex: 0 0 5px; border-radius: 50%; background: #71827d; }
