@@ -72,7 +72,7 @@
           </div>
           <div class="level-list">
             <button class="level-card" type="button" data-level="001">
-              <span class="level-number">01</span><span class="level-copy"><strong>FIRST LIGHT</strong><small>Calibrate the tungsten filament.</small></span><span class="level-meta">CALIBRATION</span><span class="level-arrow">↗</span>
+              <span class="level-number">01</span><span class="level-copy"><strong>FILAMENT BASICS</strong><small>Three hidden signatures. One guided scan lane.</small></span><span class="level-meta">BEGINNER</span><span class="level-arrow">↗</span>
             </button>
             <button class="level-card" type="button" data-level="002">
               <span class="level-number">02</span><span class="level-copy"><strong>THERMAL DRIFT</strong><small>Track an unstable radiation source.</small></span><span class="level-meta">SPECTRAL ANALYSIS</span><span class="level-arrow">↗</span>
@@ -91,9 +91,9 @@
             <p>Operate the bolometer. Follow the signal. Keep the filament stable.</p>
           </div>
           <div class="instruction-grid">
-            <article><span>01</span><h3>Choose a run</h3><p>Select a level or start with First Light to load a detector preset.</p></article>
+            <article><span>01</span><h3>Choose a run</h3><p>Select a level or start with Filament Basics to load a beginner detector preset.</p></article>
             <article><span>02</span><h3>Tune the detector</h3><p>Adjust drive current and incident power to change temperature and resistance.</p></article>
-            <article><span>03</span><h3>Lock to the rhythm</h3><p>Aim at a hidden source and keep scanning through three beat windows. Precise pulse locks earn bonus points.</p></article>
+            <article><span>03</span><h3>Follow the rhythm</h3><p>Move along the single target lane. Hold on each hidden source through two slow, forgiving beat windows to lock it.</p></article>
           </div>
           <button class="menu-back-button" id="back-from-instructions" type="button">← <span>BACK TO MAIN MENU</span></button>
         </section>
@@ -123,7 +123,7 @@
         <div class="hud-cell">
           <span class="hud-label">LEVEL</span>
           <strong class="hud-value" id="hud-level">01</strong>
-          <small class="hud-detail" id="hud-level-name">FIRST LIGHT</small>
+          <small class="hud-detail" id="hud-level-name">FILAMENT BASICS</small>
         </div>
         <div class="hud-cell">
           <span class="hud-label">SCORE</span>
@@ -168,12 +168,12 @@
         <aside class="control-panel">
           <div class="panel-heading">
             <div>
-              <p class="eyebrow" id="experiment-number">EXPERIMENT 001</p>
-              <h1>Thermal<br>radiation</h1>
+              <p class="eyebrow" id="experiment-number">EXPERIMENT 001 · BEGINNER</p>
+              <h1>Filament<br>basics</h1>
             </div>
             <span class="experiment-icon" aria-hidden="true">◉</span>
           </div>
-          <p class="panel-intro">A real-time model of a resistive filament detector measuring incident radiant power.</p>
+          <p class="panel-intro">A calm guided calibration. Sweep one target lane and follow the pulse to reveal three hidden heat signatures.</p>
 
           <div class="control-section">
             <div class="section-label"><span>01</span> DETECTOR SETUP</div>
@@ -216,7 +216,7 @@
             <div>
               <p class="eyebrow">DETECTOR ARRAY <span class="heading-separator">/</span> CHANNEL 01</p>
               <h2>Bolometer response</h2>
-              <span class="active-level" id="active-level">LEVEL 01 <i>·</i> FIRST LIGHT</span>
+              <span class="active-level" id="active-level">LEVEL 01 <i>·</i> FILAMENT BASICS</span>
             </div>
             <button class="run-button" id="run-toggle" type="button" aria-label="Pause simulation"><span class="run-icon" aria-hidden="true">Ⅱ</span><span>PAUSE</span></button>
           </div>
@@ -224,23 +224,23 @@
           <section class="lab-environment" id="sensor-controls" aria-label="Interactive bolometer sensor. Move the mouse or use WASD and arrow keys to aim. Press Space to toggle the scanning beam." aria-describedby="sensor-help" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight W A S D Space" tabindex="0">
             <canvas id="lab-canvas" role="img" aria-label="Glowing tungsten filament inside a glass vacuum chamber with floating particles"></canvas>
             <div class="lab-caption">
-              <p class="eyebrow">ENVIRONMENT 01 <span>/</span> IN SITU</p>
-              <h3>Vacuum chamber</h3>
-              <span class="lab-caption-detail">TUNGSTEN FILAMENT ASSEMBLY</span>
+              <p class="eyebrow">LEVEL 01 <span>/</span> GUIDED CALIBRATION</p>
+              <h3>Filament basics</h3>
+              <span class="lab-caption-detail">ONE TARGET LANE · THREE SIGNATURES</span>
             </div>
             <div class="pressure-tag"><span class="pressure-dot"></span> 1.2 × 10⁻³ Pa <span class="pressure-divider">/</span> HIGH VACUUM</div>
             <div class="aim-reticle" id="aim-reticle" aria-hidden="true"><span></span></div>
             <div class="sensor-help" id="sensor-help">
-              <span>MOUSE / WASD / ARROWS <i>·</i> AIM <i>·</i> SPACE SCAN</span>
+              <span>MOUSE / WASD <i>·</i> FOLLOW THE LANE</span>
               <span id="aim-readout">AZ +24° <i>·</i> EL +02°</span>
             </div>
             <div class="rhythm-readout">
               <span class="rhythm-label">BEAT</span>
-              <div class="rhythm-track" id="rhythm-track" role="img" aria-label="Scanning pulse timing">
+              <div class="rhythm-track" id="rhythm-track" role="img" aria-label="Wide beginner scanning pulse timing window">
                 <span class="rhythm-window"></span>
                 <span class="rhythm-marker" id="rhythm-marker"></span>
               </div>
-              <span class="rhythm-status" id="rhythm-status">SYNC</span>
+              <span class="rhythm-status" id="rhythm-status">SLOW SYNC</span>
             </div>
             <span class="accuracy-feedback" id="accuracy-feedback" aria-live="polite">AIM FOR THE PULSE</span>
             <button class="scan-toggle" id="scan-toggle" type="button" aria-label="Pause scanning beam" aria-pressed="true">

@@ -250,7 +250,8 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px 
 .rhythm-label, .rhythm-status { color: #779c95; font: 7px var(--mono); letter-spacing: .08em; }
 .rhythm-status { min-width: 33px; color: #86b8a8; text-align: right; }
 .rhythm-track { width: clamp(90px, 16vw, 170px); height: 5px; position: relative; overflow: hidden; border: 1px solid #69958a4a; background: #071013cf; }
-.rhythm-window { width: 13%; position: absolute; inset: 0 auto 0 0; background: #52bd9b30; border-right: 1px solid #75e0b995; box-shadow: 3px 0 8px #63e3b435; }
+.rhythm-window { width: var(--hit-window-width, 13%); position: absolute; inset: 0 auto 0 0; background: #52bd9b30; border-right: 1px solid #75e0b995; box-shadow: 3px 0 8px #63e3b435; }
+.rhythm-track::after { width: var(--hit-window-width, 13%); position: absolute; inset: 0 0 0 auto; border-left: 1px solid #75e0b995; background: #52bd9b30; content: ""; }
 .rhythm-marker { width: 4px; height: 9px; position: absolute; top: -3px; left: 0; transform: translateX(-50%); background: #81edce; box-shadow: 0 0 6px #71f0d1, 0 0 12px #71f0d155; }
 .rhythm-readout.is-window .rhythm-track { border-color: #a0f3ce; box-shadow: 0 0 8px #72f0c24d; }
 .rhythm-readout.is-window .rhythm-status { color: #a9ffd9; text-shadow: 0 0 7px #72f0c277; }

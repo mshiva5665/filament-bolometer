@@ -8,9 +8,37 @@ const materials = {
   nichrome: { label: "Nichrome element", resistance: 7.5, coefficient: 0.0004 }
 };
 const levels = {
-  "001": { name: "First Light", drive: 62, irradiance: 42, material: "tungsten" },
-  "002": { name: "Thermal Drift", drive: 72, irradiance: 56, material: "platinum" },
-  "003": { name: "Deep Vacuum", drive: 91, irradiance: 83, material: "nichrome" }
+  "001": {
+    name: "Filament Basics",
+    drive: 48,
+    irradiance: 28,
+    material: "tungsten",
+    beatDuration: 1800,
+    hitWindow: 0.2,
+    lockBeats: 2,
+    laneTolerance: 14,
+    accuracy: { perfect: 14, great: 30, good: 55 }
+  },
+  "002": {
+    name: "Thermal Drift",
+    drive: 72,
+    irradiance: 56,
+    material: "platinum",
+    beatDuration: 1400,
+    hitWindow: 0.12,
+    lockBeats: 3,
+    accuracy: { perfect: 8, great: 18, good: 34 }
+  },
+  "003": {
+    name: "Deep Vacuum",
+    drive: 91,
+    irradiance: 83,
+    material: "nichrome",
+    beatDuration: 1400,
+    hitWindow: 0.12,
+    lockBeats: 3,
+    accuracy: { perfect: 8, great: 18, good: 34 }
+  }
 };
 
 const elements = {
@@ -81,15 +109,14 @@ const labParticles = Array.from({ length: 34 }, () => ({
   phase: Math.random() * Math.PI * 2
 }));
 const heatSources = [
-  { x: 425, y: 70, detected: false, lockHits: 0, accuracyBonus: 0, detectedAt: 0 },
-  { x: 625, y: 107, detected: false, lockHits: 0, accuracyBonus: 0, detectedAt: 0 },
-  { x: 425, y: 145, detected: false, lockHits: 0, accuracyBonus: 0, detectedAt: 0 }
+  { x: 425, y: 107, detected: false, lockHits: 0, accuracyBonus: 0, detectedAt: 0 },
+  { x: 545, y: 107, detected: false, lockHits: 0, accuracyBonus: 0, detectedAt: 0 },
+  { x: 640, y: 107, detected: false, lockHits: 0, accuracyBonus: 0, detectedAt: 0 }
 ];
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-const rhythmBeatDuration = 1400;
 let running = false;
 let displayedSignal = 2.84;
-const sensorAim = { x: 760, y: 52 };
+const sensorAim = { x: 425, y: 107 };
 let sensorAngle = 0;
 let scanEnabled = true;
 let sessionLevelId = "001";
@@ -145,9 +172,11 @@ function getBeamTarget(timestamp) {
 }
 
 function updateRhythmReadout() {
-  const phase = (rhythmElapsed % rhythmBeatDuration) / rhythmBeatDuration;
-  const inWindow = phase <= 0.12 || phase >= 0.88;
+  const rhythm = levels[sessionLevelId];
+  const phase = (rhythmElapsed % rhythm.beatDuration) / rhythm.beatDuration;
+  const inWindow = phase <= rhythm.hitWindow || phase >= 1 - rhythm.hitWindow;
   elements.rhythmMarker.style.left = `${phase * 100}%`;
+  elements.rhythmReadout.style.setProperty("--hit-window-width", `${rhythm.hitWindow * 100}%`);
   elements.rhythmReadout.classList.toggle("is-window", inWindow && scanEnabled && running);
   elements.rhythmStatus.textContent = !scanEnabled
     ? "PAUSED"
@@ -183,9 +212,17 @@ function processRhythmPulse(timestamp) {
     return;
   }
 
+  const rhythm = levels[sessionLevelId];
   const target = heatSources
     .filter((source) => !source.detected)
-    .map((source) => ({ source, distance: Math.hypot(sensorAim.x - source.x, sensorAim.y - source.y) }))
+    .map((source) => {
+      const deltaX = Math.abs(sensorAim.x - source.x);
+      const deltaY = Math.abs(sensorAim.y - source.y);
+      const distance = rhythm.laneTolerance
+        ? deltaY > rhythm.laneTolerance ? Infinity : deltaX
+        : Math.hypot(deltaX, deltaY);
+      return { source, distance };
+    })
     .sort((first, second) => first.distance - second.distance)[0];
 
   if (!target || target.distance > 70 || distanceToSegment(target.source, getBeamTarget(timestamp)) > 48) {
@@ -198,9 +235,10 @@ function processRhythmPulse(timestamp) {
     return;
   }
 
-  const rating = target.distance <= 8 ? "PERFECT"
-    : target.distance <= 18 ? "GREAT"
-      : target.distance <= 34 ? "GOOD" : "MISS";
+  const accuracy = rhythm.accuracy;
+  const rating = target.distance <= accuracy.perfect ? "PERFECT"
+    : target.distance <= accuracy.great ? "GREAT"
+      : target.distance <= accuracy.good ? "GOOD" : "MISS";
   if (rating === "MISS") {
     heatSources.forEach((source) => {
       if (!source.detected) source.lockHits = 0;
@@ -217,10 +255,11 @@ function processRhythmPulse(timestamp) {
   target.source.lockHits += 1;
   target.source.accuracyBonus += rating === "PERFECT" ? 50 : rating === "GREAT" ? 25 : 10;
   const lockHits = target.source.lockHits;
-  setAccuracyFeedback(rating, `${rating} · LOCK ${lockHits}/3`);
+  const requiredHits = levels[sessionLevelId].lockBeats;
+  setAccuracyFeedback(rating, `${rating} · LOCK ${lockHits}/${requiredHits}`);
   lastAccuracyEvent = { x: target.source.x, y: target.source.y, label: rating, at: timestamp };
 
-  if (lockHits >= 3) {
+  if (lockHits >= requiredHits) {
     target.source.detected = true;
     target.source.detectedAt = timestamp;
     const reward = 250 + target.source.accuracyBonus;
@@ -259,7 +298,7 @@ function updateGameState() {
   if (scanEnabled) sensorEnergy = Math.max(0, sensorEnergy - elapsed * 0.42);
   else sensorEnergy = Math.min(100, sensorEnergy + elapsed * 1.4);
 
-  const beatIndex = Math.floor(rhythmElapsed / rhythmBeatDuration);
+  const beatIndex = Math.floor(rhythmElapsed / levels[sessionLevelId].beatDuration);
   if (beatIndex > lastBeatIndex) {
     lastBeatIndex = beatIndex;
     processRhythmPulse(now);
@@ -289,7 +328,7 @@ function startLevel(levelId) {
   elements.activeLevel.textContent = `LEVEL ${Number(levelId)} · ${level.name.toUpperCase()}`;
   sessionLevelId = levelId;
   elapsedSeconds = 0;
-  rhythmElapsed = rhythmBeatDuration / 2;
+  rhythmElapsed = level.beatDuration / 2;
   lastBeatIndex = 0;
   score = 0;
   sensorEnergy = 100;
@@ -480,7 +519,7 @@ function drawHeatSources(timestamp) {
 
     const age = source.detected ? Math.max(0, timestamp - source.detectedAt) : 0;
     const pulse = 0.65 + (Math.sin(timestamp / 270 + index) + 1) * 0.15;
-    const lockProgress = source.lockHits / 3;
+    const lockProgress = source.lockHits / levels[sessionLevelId].lockBeats;
     const glowRadius = source.detected ? 19 : 8 + lockProgress * 12;
     const glow = labContext.createRadialGradient(source.x, source.y, 1, source.x, source.y, glowRadius);
     glow.addColorStop(0, source.detected
@@ -532,7 +571,8 @@ function drawHeatSources(timestamp) {
 }
 
 function drawRhythmEffects(timestamp) {
-  const phase = (rhythmElapsed % rhythmBeatDuration) / rhythmBeatDuration;
+  const beatDuration = levels[sessionLevelId].beatDuration;
+  const phase = (rhythmElapsed % beatDuration) / beatDuration;
   const pulseRadius = 5 + phase * 20;
   labContext.save();
   labContext.beginPath();
@@ -647,11 +687,29 @@ function drawLaboratory(timestamp = 0) {
   labContext.restore();
 
   const radiantGlow = labContext.createRadialGradient(506, 109, 2, 506, 109, 91);
-  radiantGlow.addColorStop(0, `rgba(255, 188, 102, ${0.1 + driveFraction * 0.22})`);
-  radiantGlow.addColorStop(0.28, `rgba(255, 139, 72, ${0.03 + driveFraction * 0.08})`);
+  radiantGlow.addColorStop(0, `rgba(255, 188, 102, ${0.07 + driveFraction * 0.14})`);
+  radiantGlow.addColorStop(0.28, `rgba(255, 139, 72, ${0.02 + driveFraction * 0.05})`);
   radiantGlow.addColorStop(1, "rgba(255, 128, 68, 0)");
   labContext.fillStyle = radiantGlow;
   labContext.fillRect(408, 26, 196, 166);
+
+  labContext.save();
+  labContext.setLineDash([4, 8]);
+  labContext.strokeStyle = "rgba(118, 211, 186, 0.26)";
+  labContext.lineWidth = 1;
+  labContext.beginPath();
+  labContext.moveTo(398, 107);
+  labContext.lineTo(660, 107);
+  labContext.stroke();
+  labContext.setLineDash([]);
+  labContext.strokeStyle = "rgba(143, 221, 195, 0.32)";
+  [[398, 101, 398, 113], [660, 101, 660, 113]].forEach(([x1, y1, x2, y2]) => {
+    labContext.beginPath();
+    labContext.moveTo(x1, y1);
+    labContext.lineTo(x2, y2);
+    labContext.stroke();
+  });
+  labContext.restore();
 
   drawHeatSources(timestamp);
 
